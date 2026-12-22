@@ -1,0 +1,31 @@
+name: APK 빌드
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: 서명 키 준비
+        env:
+          KEY: ${{ secrets.NYANG_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.NYANG_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/nyang.jks"
+            echo "NYANG_KEYSTORE=$RUNNER_TEMP/nyang.jks" >> "$GITHUB_ENV"
+            echo "NYANG_KEYSTORE_PASS=$PASS" >> "$GITHUB_ENV"
+          fi
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyangsim-pad
+          path: out/nyangsim-pad.apk
