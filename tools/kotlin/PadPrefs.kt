@@ -41,11 +41,12 @@ class PadPrefs(context: Context) {
     }
 
     companion object {
-        fun ensureSavedLineup(c: Context) {
-            if (common.battle.BasisSet.list().size > 1) return
+        fun ensureSavedLineup(c: Context): Boolean {
+            if (common.battle.BasisSet.list().size > 1) return false
             common.battle.BasisSet().name = "내 편성"
             c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE)
                 .edit().putInt("equip_set", 1).putInt("equip_lu", 0).commit()
+            return true
         }
 
         fun keyName(code: Int): String = when (code) {

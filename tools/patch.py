@@ -19,7 +19,7 @@ sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
  ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.0.0"'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.0.1"'),('versionCode 1\n','versionCode 2\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -238,7 +238,7 @@ for v in os.listdir(M+'res'):
 # BCU의 첫 편성(temporary)은 저장되지 않으므로 저장되는 편성을 기본으로 만듦
 for f,t in (('LineUpScreen','LineUpScreen'),('BattlePrepare','BattlePrepare')):
     q=J+f+'.kt'; x=rd(q); assert x.count('StaticStore.LUread = true')==1
-    wr(q,x.replace('StaticStore.LUread = true','StaticStore.LUread = true\n                    PadPrefs.ensureSavedLineup(this@%s)'%t))
+    wr(q,x.replace('StaticStore.LUread = true','StaticStore.LUread = true\n                    '+('PadPrefs.ensureSavedLineup(this@BattlePrepare)' if t=='BattlePrepare' else 'if (PadPrefs.ensureSavedLineup(this@LineUpScreen)) {\n                        setIndex = 1\n                        lineupIndex = 0\n                    }')))
 # --- colours
 def colours(f,m):
     p=M+'res/values/'+f; s=rd(p)
