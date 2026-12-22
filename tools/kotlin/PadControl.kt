@@ -38,6 +38,17 @@ class PadControl(
 
     init {
         view.overlay = ::draw
+        view.onPaused = ::holdFocus
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
+            view.defaultFocusHighlightEnabled = false
+        holdFocus(view.paused)
+    }
+
+    /** 터치한 뒤 첫 방향키가 무시되지 않도록 전투 중에는 전투 화면이 초점을 잡음 */
+    private fun holdFocus(paused: Boolean) {
+        view.isFocusable = !paused
+        view.isFocusableInTouchMode = !paused
+        if (paused) view.clearFocus() else view.post { view.requestFocus() }
     }
 
     private val fighting: Boolean
@@ -66,11 +77,7 @@ class PadControl(
     }
 
     private fun move(dx: Int, dy: Int) {
-        if (!shown) {
-            shown = true
-            view.postInvalidate()
-            return
-        }
+        shown = true
         if (dx != 0)
             col = if (prefs.wrap) (col + dx + 5) % 5 else (col + dx).coerceIn(0, 4)
         if (dy != 0)

@@ -19,7 +19,7 @@ sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
  ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.0.1"'),('versionCode 1\n','versionCode 2\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.0.2"'),('versionCode 1\n','versionCode 3\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -184,7 +184,8 @@ s=s[:i]+'''    override fun dispatchKeyEvent(event: android.view.KeyEvent): Bool
 '''+s[i:]+'\n'; wr(p,s)
 sub(J+'androidutil/battle/BattleView.kt',
  ('                painter.draw(cv)\n            } catch','                painter.draw(cv)\n                overlay?.invoke(c)\n            } catch'),
- ('    var initialized = false\n','    var initialized = false\n\n    /** 게임패드 커서처럼 전투 화면 위에 덧그릴 것 */\n    var overlay: ((Canvas) -> Unit)? = null\n'))
+ ('    var initialized = false\n','    var initialized = false\n\n    /** 게임패드 커서처럼 전투 화면 위에 덧그릴 것 */\n    var overlay: ((Canvas) -> Unit)? = null\n'),
+ ('    var paused = false\n','    var onPaused: ((Boolean) -> Unit)? = null\n    var paused = false\n        set(value) {\n            field = value\n            onPaused?.invoke(value)\n        }\n'))
 p=J+'androidutil/battle/BBCtrl.java'; s=rd(p); i=s.index('    public void perform(int action)')
 s=s[:i]+'''    /** 편성 칸의 화면 위치 {왼쪽, 위, 오른쪽, 아래} */
     public float[] slotRect(int row, int col) {
