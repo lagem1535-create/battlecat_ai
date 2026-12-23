@@ -34,6 +34,7 @@ class PadSettings : PadScreen() {
         row("일반 설정", "언어, 소리, 전투 화면 같은 BCU 설정", R.drawable.pad_settings) { startActivity(Intent(this, ConfigScreen::class.java)); finish() }
 
         row("AI 연결", "로컬 클로드 모델이나 API를 연결해요", R.drawable.pad_link) { startActivity(Intent(this, PadAiScreen::class.java)) }
+        toggle("음량 올리기 두 번으로 AI 열기", "앱 안 어디서나 빠르게 두 번 누르면 AI 창이 나와요. 전투 중이면 전투가 멈춰요", "aiKey", true)
 
         section("첫 화면")
         toggle("움직이는 고양이", "편성한 고양이가 첫 화면에서 걸어 다녀요", "homeCats", true)

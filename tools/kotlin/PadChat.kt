@@ -168,10 +168,18 @@ class PadChat(private val s: CustomStudio, private val system: () -> String, pri
         }
     }
 
-    private companion object {
-        val INK = Color.rgb(27, 20, 24)
+    companion object {
+        /** 다른 창에서 한 이야기를 뒤에 이어 붙임 */
+        fun add(c: android.content.Context, more: List<String>) {
+            val f = File(c.filesDir, "ai_chat.json")
+            val old = try { JSONArray(f.readText()) } catch (_: Exception) { JSONArray() }
+            more.forEach { old.put(it) }
+            try { f.writeText(old.toString()) } catch (e: Exception) { e.printStackTrace() }
+        }
+
+        private val INK = Color.rgb(27, 20, 24)
         /** 저장하는 말의 수와 한 번에 보내는 말의 수. 둘 다 짝수 */
-        const val KEEP = 60
-        const val SEND = 12
+        private const val KEEP = 60
+        private const val SEND = 12
     }
 }

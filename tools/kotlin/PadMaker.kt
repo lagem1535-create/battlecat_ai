@@ -123,7 +123,7 @@ class PadMaker(private val s: CustomStudio) {
         s.row("AI 공략", "이 스테이지를 깨는 방법을 알려 줘요", R.drawable.pad_flag) { guide(st, 0) }
     }
 
-    private fun need(go: () -> Unit) {
+    internal fun need(go: () -> Unit) {
         if (ai.ready) return go()
         s.dialog().setTitle("AI를 먼저 연결해 주세요").setMessage("주소나 키를 넣고 연결 확인을 누르면 쓸 수 있어요.")
             .setPositiveButton("연결하러 가기") { _, _ -> s.startActivity(Intent(s, PadAiScreen::class.java)) }.setNegativeButton("취소", null).show()
@@ -167,7 +167,8 @@ class PadMaker(private val s: CustomStudio) {
         }
 
     /** 왼쪽에서 코드를 고치고, 오른쪽에서 그 줄이 하는 일을 봄. check는 (잘못, 줄 번호)를 돌려줌 */
-    private fun editor(title: String, first: String, kind: Int, ok: String, check: (String) -> Pair<String, Int>, done: (String) -> Unit) {
+    internal fun editor(title: String, first: String, kind: Int, ok: String, check: (String) -> Pair<String, Int>,
+        explain: ((String, Int) -> String)? = null, manual: (() -> String)? = null, fixer: ((String, String, (String) -> Unit) -> Unit)? = null, done: (String) -> Unit) {
         val v = CodeField(s)
         val d = PadEditor(s, title, v)
         val history = ArrayList<String>()
@@ -214,14 +215,17 @@ class PadMaker(private val s: CustomStudio) {
             val to = if (now != last) last else history.removeLastOrNull()
             if (to == null) StaticStore.showShortMessage(s, "되돌릴 것이 없어요") else { last = to; v.setText(to); v.goTo(0) }
         }
-        d.tool(R.drawable.pad_dex, "설명서") { read("코드 설명서", PadCode.manual(kindAt(v.line()))) }
+        d.tool(R.drawable.pad_dex, "설명서") { read("코드 설명서", manual?.invoke() ?: PadCode.manual(kindAt(v.line()))) }
         d.tool(R.drawable.pad_magic, "AI로 고치기") {
-            need { askLong("어떻게 바꿀까요?", "예: 공격을 세 번 연달아 하게 해 줘", "") { w -> fix(kind, v.text.toString(), w) { set(it); test() } } }
+            need { askLong("어떻게 바꿀까요?", "예: 공격을 세 번 연달아 하게 해 줘", "") { w ->
+                val after = { x: String -> set(x); test(); Unit }
+                if (fixer != null) fixer(v.text.toString(), w, after) else fix(kind, v.text.toString(), w, after)
+            } }
         }
         d.tool(R.drawable.pad_effect, "AI 설명") {
             need { think("AI가 코드를 읽는 중이에요", { it.chat(TALK, listOf("아래 코드의 캐릭터나 스테이지가 게임에서 어떻게 움직이고 싸우는지 쉽게 설명해 줘. 중요한 줄이 무슨 일을 하는지도 알려 줘.\n\n" + v.text), 1500) }) { read("AI 설명", plain(it)) } }
         }
-        v.onLine = { n -> about.text = PadCode.explain(v.text.toString(), n, kindAt(n)) }
+        v.onLine = { n -> about.text = explain?.invoke(v.text.toString(), n) ?: PadCode.explain(v.text.toString(), n, kindAt(n)) }
         v.setText(first)
         d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         d.show()
@@ -236,7 +240,7 @@ class PadMaker(private val s: CustomStudio) {
     }
 
     /** 여러 줄을 쓸 수 있는 입력 창 */
-    private fun askLong(title: String, hint: String, now: String, done: (String) -> Unit) {
+    internal fun askLong(title: String, hint: String, now: String, done: (String) -> Unit) {
         val e = EditText(s).apply {
             setText(now)
             this.hint = hint
@@ -258,7 +262,7 @@ class PadMaker(private val s: CustomStudio) {
     // ---- AI 부르기
 
     /** AI가 답할 때까지 기다리는 창을 띄움. 그만두면 연결을 끊음 */
-    private fun <T> think(title: String, what: (PadAi) -> T, done: (T) -> Unit) {
+    internal fun <T> think(title: String, what: (PadAi) -> T, done: (T) -> Unit) {
         val a = ai
         var over = false
         val note = s.text("컴퓨터에서 켠 모델은 몇 분 걸릴 수 있어요.", 15f, s.attr(R.attr.HintPrimary)).apply { setPadding(s.px(20f), 0, 0, 0) }
@@ -284,7 +288,7 @@ class PadMaker(private val s: CustomStudio) {
     }
 
     /** AI가 쓴 코드를 확인하고, 잘못이 있으면 알려 주고 한 번 더 받음 */
-    private fun write(a: PadAi, system: String, ask: String, pick: (String) -> String, check: (String) -> String): String {
+    internal fun write(a: PadAi, system: String, ask: String, pick: (String) -> String, check: (String) -> String): String {
         val one = a.chat(system, listOf(ask), 6000)
         val t = pick(one)
         val bad = if (t.isEmpty()) "코드를 찾지 못했어요. === 줄로 시작하는 코드를 적어 주세요" else check(t)
@@ -300,7 +304,7 @@ class PadMaker(private val s: CustomStudio) {
 
     // ---- 채팅
 
-    private fun chat() = PadChat(s, {
+    internal fun chat() = PadChat(s, {
         val r = refs
         val mine = s.pack.enemies.list.take(20).joinToString("") { "- " + PadGuide.enemy(it, 1.0, 1.0, r) + "\n" } + s.pack.units.list.take(20).joinToString("") { "- " + PadGuide.unit(it.forms.last(), r) + "\n" }
         """$TALK
@@ -485,7 +489,7 @@ ${if (f == null) "이 적이 10초마다 끝없이 나옴. " else "보통 적과
 
     private fun words(t: String) = s.addToCard(s.text(t, 17f, s.attr(R.attr.TextPrimary)).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.4f); setPadding(s.px(20f), s.px(14f), s.px(20f), s.px(14f)) }, null)
 
-    private fun plain(t: String) = t.replace("**", "").replace(Regex("(?m)^#{1,6} *"), "").replace(Regex("(?m)^[*] "), "- ").replace("`", "").trim()
+    private fun plain(t: String) = PadMaker.plain(t)
 
     // ---- 맵 공략
 
@@ -588,9 +592,11 @@ ${note.ifEmpty { "따로 없음" }}
         }, done)
     }
 
-    private companion object {
-        val GOOD = Color.rgb(46, 150, 84)
-        val BAD = Color.rgb(214, 60, 60)
+    companion object {
+        fun plain(t: String) = t.replace("**", "").replace(Regex("(?m)^#{1,6} *"), "").replace(Regex("(?m)^[*] "), "- ").replace("`", "").trim()
+
+        private val GOOD = Color.rgb(46, 150, 84)
+        private val BAD = Color.rgb(214, 60, 60)
         const val TALK = "너는 냥코대전쟁 시뮬레이터를 잘 아는 친구야. 쉬운 한국어로 짧고 구체적으로 말해 줘. 준 자료에 없는 숫자는 지어내지 마. 꾸미는 기호나 이모티콘은 쓰지 마. 시간은 30프레임이 1초야."
     }
 }

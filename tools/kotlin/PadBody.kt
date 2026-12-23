@@ -30,7 +30,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-private val MOTIONS = mapOf(AnimU.UType.WALK to "걷기", AnimU.UType.IDLE to "대기", AnimU.UType.ATK to "공격", AnimU.UType.HB to "밀려나기", AnimU.UType.ENTER to "등장",
+private val MOTIONS = mapOf(AnimU.UType.WALK to "걷기", AnimU.UType.IDLE to "대기", AnimU.UType.ATK to "공격", AnimU.UType.HB to "넉백", AnimU.UType.ENTER to "등장",
     AnimU.UType.BURROW_DOWN to "땅속으로", AnimU.UType.BURROW_MOVE to "땅속 이동", AnimU.UType.BURROW_UP to "땅 위로", AnimU.UType.SOUL to "영혼")
 
 /** 몸 편집 판. 부위를 눌러 고르고, 끌어서 옮기고, 두 손가락으로 크기와 기울기를 바꿈. lock이면 고르기만 함 */
@@ -453,7 +453,7 @@ class PadBody(private val s: CustomStudio, private val a: AnimCE, private val al
 
     private fun name(i: Int) = a.mamodel.strs0[i].ifBlank { "부위 $i" }
 
-    fun open() {
+    fun open(type: AnimU.UType? = null) {
         look.snapshot()
         PadCustom.visibleParts(a).forEach { PadCustom.centerPivot(a, it) }
 
@@ -576,6 +576,7 @@ class PadBody(private val s: CustomStudio, private val a: AnimCE, private val al
 
         d.add(s.text("한 손가락: 부위 고르고 옮기기\n두 손가락: 부위 크기와 기울기\n빈 곳을 누르고 두 손가락: 화면 확대\n주황 점: 고른 부위의 키\n빨간 선: 공격이 맞는 순간", 14f, s.attr(R.attr.HintPrimary)).apply { setPadding(s.px(4f), s.px(12f), 0, 0) })
         v.onFrame?.invoke()
+        if (type != null) v.type = a.types.indexOf(type).coerceAtLeast(0)
         d.show()
     }
 

@@ -19,7 +19,7 @@ sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
  ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".PadAiScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.6.0"'),('versionCode 1\n','versionCode 9\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.7.0"'),('versionCode 1\n','versionCode 10\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -556,3 +556,5 @@ for f in _glob.glob(M+'res/layout*/*.xml'):
 # --- AI 연결: 집 안의 http 주소를 쓸 수 있게 함. 그 밖의 주소는 PadAi가 https만 받음
 sub(M+'AndroidManifest.xml',('        android:allowBackup="true"\n','        android:allowBackup="true"\n        android:networkSecurityConfig="@xml/pad_network"\n'))
 wr(M+'res/xml/pad_network.xml','<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted="true" />\n    <domain-config cleartextTrafficPermitted="false">\n        <domain includeSubdomains="true">anthropic.com</domain>\n        <domain includeSubdomains="true">github.com</domain>\n        <domain includeSubdomains="true">githubusercontent.com</domain>\n    </domain-config>\n</network-security-config>\n')
+
+sub(M+'AndroidManifest.xml',('        android:networkSecurityConfig=','        android:name=".PadApp"\n        android:networkSecurityConfig='))

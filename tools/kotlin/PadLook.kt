@@ -60,6 +60,14 @@ class PadLook(c: Context, private val a: AnimCE) {
         a.setNum(FIBM.build(paint(o, st)))
     }
 
+    /** 동작마다 마지막에 넣은 코드 */
+    fun move(type: String): String? = state().optJSONObject("moves")?.optString(type)?.ifEmpty { null }
+
+    fun move(type: String, code: String?) {
+        val st = state()
+        json.writeText(st.put("moves", (st.optJSONObject("moves") ?: JSONObject()).put(type, code ?: "")).toString())
+    }
+
     /** 지금 입힌 몸 색. 없으면 0 */
     val color get() = state().optInt("body", 0)
 

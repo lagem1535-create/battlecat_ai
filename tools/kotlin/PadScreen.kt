@@ -161,7 +161,7 @@ abstract class PadScreen : AppCompatActivity() {
         }
     }
 
-    protected fun pick(title: String, sub: String, items: List<Pair<String, Int>>, get: () -> Int, set: (Int) -> Unit) {
+    fun pick(title: String, sub: String, items: List<Pair<String, Int>>, get: () -> Int, set: (Int) -> Unit) {
         val v = row(title, sub)
         fun show() { v.text = items.firstOrNull { it.second == get() }?.first ?: get().toString() }
         show()
@@ -173,7 +173,7 @@ abstract class PadScreen : AppCompatActivity() {
         }
     }
 
-    protected fun slide(title: String, sub: String, value: Int, min: Int, max: Int, unit: String, set: (Int) -> Unit) {
+    fun slide(title: String, sub: String, value: Int, min: Int, max: Int, unit: String, set: (Int) -> Unit) {
         val r = base(title, sub).apply { isFocusable = false }
         val v = text("$value$unit", 18f, orange, true).apply { gravity = Gravity.END }
         val bar = SeekBar(this).apply {
@@ -194,7 +194,7 @@ abstract class PadScreen : AppCompatActivity() {
     }
 
     /** 누르면 숫자를 입력하는 줄. show로 단위나 초를 붙여 보여줌 */
-    protected fun number(title: String, sub: String, get: () -> Int, min: Int, max: Int, show: (Int) -> String = { it.toString() }, set: (Int) -> Unit) {
+    fun number(title: String, sub: String, get: () -> Int, min: Int, max: Int, show: (Int) -> String = { it.toString() }, set: (Int) -> Unit) {
         val v = row(title, sub)
         v.text = show(get())
         (v.parent as View).setOnClickListener {

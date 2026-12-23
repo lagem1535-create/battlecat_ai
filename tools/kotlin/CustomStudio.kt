@@ -103,6 +103,7 @@ class CustomStudio : PadScreen() {
 
     /** 도감에서 넘어온 캐릭터를 바로 엶. open: 내 캐릭터 고치기, base: 이 캐릭터로 새로 만들기 */
     private fun jump() {
+        if (intent.getBooleanExtra("chat", false)) maker.chat()
         intent.getStringExtra("guide")?.let { x ->
             val s = StaticStore.transformIdentifier<Stage>(x)?.get()
             if (s != null) maker.guide(s, intent.getIntExtra("star", 0))
@@ -281,11 +282,11 @@ class CustomStudio : PadScreen() {
 
     private var closing: (() -> kotlin.Unit)? = null
 
-    private fun openBody(d: CustomEntity, a: AnimCE, f: Form?) = guard {
+    internal fun openBody(d: CustomEntity, a: AnimCE, f: Form?, type: AnimU.UType? = null) = guard {
         closing = { applied(d, a, f) }
         var t = 0
         val hits = d.atks.map { t += it.pre; t }
-        PadBody(this, a, f != null, hits) { guard { closing?.invoke(); closing = null; save(); redraw() } }.open()
+        PadBody(this, a, f != null, hits) { guard { closing?.invoke(); closing = null; save(); redraw() } }.open(type)
     }
 
     /** 사진 고르기 */
@@ -652,6 +653,7 @@ class CustomStudio : PadScreen() {
 
     private fun pictureRows(d: CustomEntity, a: AnimCE, f: Form?) {
         row("몸 편집하기", "진짜 캐릭터의 부위를 붙이고, 동작을 프레임마다 고쳐요", R.drawable.pad_studio) { openBody(d, a, f) }
+        row("동작 만들기", "걷기, 공격, 넉백을 골라 넣거나 말로 만들어요", R.drawable.pad_play) { PadMoves(this, maker, d, a, f).open() }
         row("색과 크기", "몸 전체의 색과 크기를 바꿔요", R.drawable.pad_fill) { openLook(d, a, f) }
         row("내 그림으로 바꾸기", "그림이나 사진 한 장이 캐릭터가 돼요. 배경이 투명한 PNG가 좋아요", R.drawable.pad_image) {
             onImage = { b ->
@@ -1007,6 +1009,7 @@ class CustomStudio : PadScreen() {
         row("몸 편집하기를 열어요", "부위를 눌러 고르고 손가락으로 끌어요", R.drawable.pad_studio)
         row("가져오기로 부위를 붙여요", "다른 캐릭터의 날개, 뿔, 팔을 동작까지 가져와요", R.drawable.pad_bring)
         section("2. 동작 만들기")
+        row("동작 만들기에서 골라 넣어요", "박치기, 점프해서 찍기, 뒤로 튕기기처럼 만들어 둔 동작이 있어요. AI에게 말로 부탁해도 돼요", R.drawable.pad_play)
         row("동작 이름을 눌러 공격을 골라요", "아래 줄에서 프레임을 고르고, 동작 기록을 켜요", R.drawable.pad_rec)
         row("부위를 움직이면 그 순간의 자세가 돼요", "프레임을 옮겨 가며 두세 번 하면 움직임이 이어져요. 빨간 선이 때리는 순간이에요", R.drawable.pad_play)
         section("3. 강하게 만들기")

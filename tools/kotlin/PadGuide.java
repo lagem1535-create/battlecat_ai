@@ -10,9 +10,11 @@ import java.util.Map;
 import java.util.Set;
 
 import common.battle.BasisLU;
+import common.battle.StageBasis;
 import common.battle.data.MaskEnemy;
 import common.battle.data.MaskEntity;
 import common.battle.data.MaskUnit;
+import common.battle.entity.Entity;
 import common.pack.Identifier;
 import common.pack.PackData.UserPack;
 import common.pack.UserProfile;
@@ -140,6 +142,38 @@ public final class PadGuide {
     public static boolean allowed(Form f, Stage st, int star) {
         Limit l = st.getLim(star);
         return l == null || !l.unusable(f.du, st.getCont().price);
+    }
+
+    /** 지금 전투의 상황. 전투를 멈춘 동안 불러야 함 */
+    public static String battle(StageBasis b, PadCode.Refs refs) {
+        StringBuilder s = new StringBuilder();
+        s.append("지난 시간 ").append(b.time / 30).append("초, 돈 ").append(b.money / 100).append("원 (최대 ").append(b.maxMoney / 100).append("원), 지갑 레벨 ").append(b.work_lv).append(", 대포 ").append(b.maxCannon == 0 ? 0 : b.cannon * 100L / b.maxCannon).append("% 참\n");
+        s.append("적 성 체력 ").append(b.ebase.health).append("/").append(b.ebase.maxH).append(", 우리 성 체력 ").append(b.ubase.health).append("/").append(b.ubase.maxH).append(", 두 성 사이 거리 ").append(Math.round(Math.abs(b.ubase.pos - b.ebase.pos))).append('\n');
+        for (int dire : new int[] { 1, -1 }) {
+            Map<Object, float[]> all = new LinkedHashMap<>();
+            for (Entity e : b.le)
+                if (e.dire == dire && e != b.ebase && e.health > 0) {
+                    float[] v = all.computeIfAbsent(e.data.getPack(), k -> new float[] { 0, 0, 0, Float.MAX_VALUE });
+                    v[0]++;
+                    v[1] += e.health;
+                    v[2] += e.maxH;
+                    v[3] = Math.min(v[3], Math.abs((dire == 1 ? b.ubase.pos : b.ebase.pos) - e.pos));
+                }
+            s.append(dire == 1 ? "나와 있는 적:" : "나와 있는 아군:").append(all.isEmpty() ? " 없음" : "").append('\n');
+            for (Map.Entry<Object, float[]> e : all.entrySet()) {
+                float[] v = e.getValue();
+                s.append("- ").append(PadCode.nameOf(e.getKey())).append(" ").append((int) v[0]).append("마리, 남은 체력 ").append(Math.round(v[1] * 100 / Math.max(1, v[2]))).append("%, ").append(dire == 1 ? "우리 성까지 " : "적 성까지 ").append(Math.round(v[3])).append('\n');
+            }
+        }
+        s.append("출격 칸:\n");
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < 5; j++) {
+                Form f = b.b.lu.fs[i][j];
+                if (f == null || b.elu.price[i][j] < 0)
+                    continue;
+                s.append("- ").append(PadCode.nameOf(f)).append(" ").append(b.elu.price[i][j] / 100).append("원, ").append(b.elu.cool[i][j] > 0 ? b.elu.cool[i][j] / 30 + 1 + "초 뒤에 낼 수 있음" : b.elu.price[i][j] > b.money ? "돈이 모자람" : "바로 낼 수 있음").append('\n');
+            }
+        return s.toString();
     }
 
     public static String lineup(BasisLU lu, PadCode.Refs refs) {

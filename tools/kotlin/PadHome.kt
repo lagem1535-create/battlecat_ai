@@ -46,14 +46,19 @@ class PadPreview(c: Context, private val src: common.util.anim.AnimU<*>) : View(
 
     private val cv = CVGraphics(Canvas(), Paint().apply { isFilterBitmap = true }, Paint(), false)
     private var anim: EAnimU? = null
-    private var attack = false
+    /** 캐릭터가 차지할 크기. 뛰거나 돌 자리를 남길 때 줄임 */
+    var fill = 1f
+
+    /** 보여 줄 동작 */
+    var type = AnimU.UType.WALK
+        set(v) { field = v; anim = null; invalidate() }
     private var box: android.graphics.RectF? = null
     private var last = 0L
     private var broken = false
 
     init {
         contentDescription = "캐릭터 미리보기"
-        setOnClickListener { attack = !attack; anim = null; invalidate() }
+        setOnClickListener { type = when (type) { AnimU.UType.WALK -> AnimU.UType.ATK; AnimU.UType.ATK -> AnimU.UType.HB; else -> AnimU.UType.WALK } }
     }
 
     override fun onDraw(c: Canvas) {
@@ -62,7 +67,7 @@ class PadPreview(c: Context, private val src: common.util.anim.AnimU<*>) : View(
             val a = anim ?: run {
                 src.check()
                 if (box == null) box = PadArt.bounds(src) ?: android.graphics.RectF(-150f, -300f, 150f, 0f)
-                src.getEAnim(if (attack) AnimU.UType.ATK else AnimU.UType.WALK).also { anim = it }
+                src.getEAnim(type).also { anim = it }
             }
             val now = SystemClock.uptimeMillis()
             if (now - last >= 33 && hasWindowFocus()) { last = now; a.update(true) }
@@ -73,7 +78,7 @@ class PadPreview(c: Context, private val src: common.util.anim.AnimU<*>) : View(
             c.save()
             c.clipRect(0, 0, width, height)
             val r = box!!
-            val z = minOf(height * 0.78f / maxOf(r.height(), 1f), width * 0.7f / maxOf(r.width(), 1f), 3f * resources.displayMetrics.density)
+            val z = minOf(height * 0.78f * fill / maxOf(r.height(), 1f), width * 0.7f * fill / maxOf(r.width(), 1f), 3f * resources.displayMetrics.density)
             try { a.draw(cv, P(width / 2f - r.centerX() * z, height * 0.92f - r.bottom * z), z) } finally { cfg.ref = ref; c.restore() }
         } catch (e: Exception) {
             e.printStackTrace()

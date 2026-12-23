@@ -216,6 +216,48 @@ public final class PadMotion {
         ma.validate();
     }
 
+    /** 부위의 한 값을 프레임마다 정한 값으로 바꿈. vs가 null이면 그 줄을 지움 */
+    public static void setTrack(AnimD<?, ?> a, MaAnim ma, int part, int m, int[] vs) {
+        int len = ma.max;
+        List<Part> ls = new ArrayList<>(Arrays.asList(ma.parts));
+        ls.removeAll(tracks(ma, part, m));
+        if (vs != null)
+            ls.add(pack(part, m, 1, vs));
+        set(ma, ls);
+        if (vs == null && ma.max < len)
+            hold(a, ma, part, len);
+    }
+
+    /** 길이가 len인 동작으로 맞춤. 비어 있던 동작이면 가만히 있는 동작을 만듦 */
+    public static void fitLength(AnimD<?, ?> a, MaAnim ma, int part, int len) {
+        if (ma.n == 0 || ma.max < 2)
+            hold(a, ma, part, len);
+        else if (ma.max != len)
+            setLength(ma, len);
+    }
+
+    /** 그림을 바꾸는 줄만 남기고 모든 부위의 움직임을 지움 */
+    public static void still(AnimD<?, ?> a, MaAnim ma, int part) {
+        int len = ma.max;
+        List<Part> ls = new ArrayList<>();
+        for (Part p : ma.parts)
+            if (p.ints[1] == 2)
+                ls.add(p);
+        set(ma, ls);
+        if (ma.max < len)
+            hold(a, ma, part, len);
+    }
+
+    /** 부위의 부모를 root로 바꾸는 동작을 to로 바꾸게 고침 */
+    public static void rootTo(AnimD<?, ?> a, int to) {
+        for (MaAnim ma : a.anims)
+            for (Part p : ma.parts)
+                if (p.ints[1] == 0 && p.ints[0] != to)
+                    for (int[] k : p.moves)
+                        if (k[1] == 0)
+                            k[1] = to;
+    }
+
     public static MaAnim motion(AnimD<?, ?> a, UType t) {
         for (int i = 0; i < a.types.length && i < a.anims.length; i++)
             if (a.types[i] == t)
