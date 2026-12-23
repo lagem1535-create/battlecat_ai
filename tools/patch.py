@@ -16,10 +16,10 @@ for d,_,fs in os.walk(M+'java/com'):
         n=s.replace('/data/com.mandarin.bcu/','/data/%s/'%APP).replace('com.mandarin.bcu.provider',APP+'.provider')
         if n!=s: wr(p,n)
 sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
- ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".PadAiScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
+ ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".PadAiScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".ClearScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.8.0"'),('versionCode 1\n','versionCode 11\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.9.0"'),('versionCode 1\n','versionCode 12\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -72,6 +72,7 @@ s=s[:-1]+'''
         go(R.id.homelineup, LineUpScreen::class.java)
         go(R.id.homestudio, CustomStudio::class.java)
         go(R.id.homedex, DexScreen::class.java)
+        go(R.id.homeclear, ClearScreen::class.java)
         go(R.id.titleoption, PadSettings::class.java)
         val title = findViewById<View>(R.id.hometitle)
         title.visibility = if (started) View.GONE else View.VISIBLE
@@ -404,7 +405,7 @@ def hb(i,txt,icon,col,big):
 """%(i,hh,mg,col,txt,im,ms if icon else '0dp',txt,ts)
 def rowx(x): return '        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">\n'+x+'        </LinearLayout>\n'
 B=[hb('homebattle','pad_battle','pad_battle','yellow',True),hb('homelineup','main_equip','pad_lineup','blue',True),hb('homestudio','pad_studio','pad_studio','orange',True),hb('homedex','pad_dex','pad_dex','green',True)]
-S=[hb('homeunit','main_unitinfo','pad_cat','white',False),hb('homeenemy','main_enemy_info','pad_enemy','white',False),hb('homepack','main_packs','pad_pack','white',False),hb('homepad','pad_settings','pad_gamepad','white',False),hb('homemore','pad_more','pad_more','white',False)]
+S=[hb('homeclear','pad_clear','pad_medal','white',False),hb('homeunit','main_unitinfo','pad_cat','white',False),hb('homeenemy','main_enemy_info','pad_enemy','white',False),hb('homepack','main_packs','pad_pack','white',False),hb('homepad','pad_settings','pad_gamepad','white',False),hb('homemore','pad_more','pad_more','white',False)]
 big=lambda x:x.replace('android:textSize="28sp"','android:textSize="32sp"')
 T=rowx(big(hb('titlestart','pad_start',None,'yellow',True)))+rowx(big(hb('titleoption','pad_option',None,'yellow',True)))
 def home(menu): return """<?xml version="1.0" encoding="utf-8"?>
@@ -470,7 +471,7 @@ s=s.replace('</resources>','''    <style name="PadButton" parent="Widget.AppComp
     </style>
 </resources>''')
 wr(p,s)
-ST=dict(pad_start='게임 스타트',pad_option='옵션',pad_dex='도감',pad_studio='커스텀 공방',pad_more='더보기',pad_battle='전투 시작',pad_battle_sub='스테이지를 골라 전투해요',pad_equip_sub='고양이 편성과 레벨을 정해요',pad_unit_sub='고양이 능력치와 움직임',pad_enemy_sub='적 능력치와 움직임',pad_pack_sub='커스텀 적과 스테이지 팩',
+ST=dict(pad_start='게임 스타트',pad_option='옵션',pad_dex='도감',pad_clear='깬 기록',pad_studio='커스텀 공방',pad_more='더보기',pad_battle='전투 시작',pad_battle_sub='스테이지를 골라 전투해요',pad_equip_sub='고양이 편성과 레벨을 정해요',pad_unit_sub='고양이 능력치와 움직임',pad_enemy_sub='적 능력치와 움직임',pad_pack_sub='커스텀 적과 스테이지 팩',
 pad_settings='패드 설정',pad_settings_sub='게임패드 버튼, 화면, 전투 속도',pad_medal_sub='메달 조건 보기',pad_bg_sub='전투 배경 보기',pad_castle_sub='성 그림 보기',pad_music_sub='배경 음악 듣기',pad_effect_sub='공격 효과 보기',pad_asset_sub='게임 자료 파일 보기',pad_general='일반 설정',pad_back='뒤로')
 x=''.join('    <string name="%s">%s</string>\n'%kv for kv in ST.items())
 wr(M+'res/values/pad_strings.xml','<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">\n'+x+'</resources>\n')
@@ -561,11 +562,26 @@ sub(M+'AndroidManifest.xml',('        android:networkSecurityConfig=','        a
 
 # --- 다시보기, 전투 정보, 아이템 금지
 sub(J+'BattleSimulation.kt',
- ('val ctrl = SBCtrl(AndroidKeys(), stg, star, lu, intArrayOf(item), r.nextLong())','val replay = PadReplay.open(this@BattleSimulation)\n                val ctrl: common.battle.BattleField = replay ?: SBCtrl(AndroidKeys(), stg, star, lu, intArrayOf(PadReplay.items(stg, star, item)), r.nextLong())'),
+ ('val ctrl = SBCtrl(AndroidKeys(), stg, star, lu, intArrayOf(item), r.nextLong())','val replay = PadReplay.open(this@BattleSimulation)\n                val ctrl: common.battle.BattleField = replay ?: SBCtrl(AndroidKeys(), stg, star, lu, intArrayOf(PadReplay.items(stg, star, item)), r.nextLong()).also { PadDuel.join(it.sb) }'),
  ('BattleView(this@BattleSimulation, ctrl, 1, axis','BattleView(this@BattleSimulation, ctrl, if (replay == null) 1 else 0, axis'),
  ('                battleView.initialized = true\n','                battleView.initialized = true\n                PadReplay.attach(this@BattleSimulation, battleView, fast, slow)\n'))
 sub(J+'androidutil/battle/BattleView.kt',
- ('    private fun showBattleResult(win: Boolean) {\n','    private fun showBattleResult(win: Boolean) {\n        if (painter.bf !is SBCtrl) return\n        com.mandarin.bcu.PadReplay.save(context, painter.bf, if (win) "이김" else "짐", false)\n'),
+ ('    private fun showBattleResult(win: Boolean) {\n','    private fun showBattleResult(win: Boolean) {\n        if (painter.bf !is SBCtrl) return\n        com.mandarin.bcu.PadReplay.save(context, painter.bf, if (win) "이김" else "짐", false)\n        if (win) com.mandarin.bcu.PadClear.won(activity, this)\n'),
  ('        intent.putExtra("size", painter.bf.sb.siz)\n','        activity.intent.getStringExtra("replay")?.let { intent.putExtra("replay", it) }\n        intent.putExtra("size", painter.bf.sb.siz)\n'))
 # --- 내 팩의 음악은 작업 폴더의 파일을 바로 씀
 sub(J+'androidutil/io/AContext.kt',('        return if(m.id.pack == Identifier.DEF) {\n','        ((common.pack.UserProfile.getUserPack(m.id.pack)?.source) as? common.pack.Source.Workspace)?.let { return it.getMusFile(m.id) }\n\n        return if(m.id.pack == Identifier.DEF) {\n'))
+
+# --- 정해진 편성과 금지한 구슬
+sub(J+'BattleSimulation.kt',
+ ('                PadTrial.apply(lu)\n','                if (PadPreset.use(stg, lu)) StaticStore.showShortMessage(this@BattleSimulation, "이 스테이지에 정해진 편성으로 싸워요")\n                PadTrial.apply(lu)\n                PadDuel.empty(stg, lu)\n'),
+ ('if(CommonStatic.getConfig().realLevel)','if(CommonStatic.getConfig().realLevel || !stg.lim?.stageLimit?.bannedOrb.isNullOrEmpty())'))
+
+# --- 깬 스테이지 표시
+sub(J+'androidutil/stage/adapters/StageListAdapter.kt',
+ ('            holder.name.text = getStageName(stages[position].id)\n','            holder.name.text = getStageName(stages[position].id)\n\n        com.mandarin.bcu.PadClear.mark(activity, st).let { if (it.isNotEmpty()) holder.name.text = "${holder.name.text}   [$it]" }\n'))
+sub(J+'androidutil/stage/adapters/CStageListAdapter.kt',
+ ('            holder.name.text = getStageName(position)\n','            holder.name.text = getStageName(position)\n\n        com.mandarin.bcu.PadClear.mark(context, st).let { if (it.isNotEmpty()) holder.name.text = "${holder.name.text}   [$it]" }\n'))
+sub(J+'androidutil/stage/adapters/MapListAdapter.kt',
+ ('        holder.count.text = numbers\n','        holder.count.text = com.mandarin.bcu.PadClear.mark(activity, stm).let { if (it.isEmpty()) numbers else "$numbers   $it" }\n'))
+for f,i in (('StageList.kt','stglist'),('MapList.kt','maplist')):
+    sub(J+f,('        super.onResume()\n','        super.onResume()\n        // 전투에서 돌아오면 깬 표시를 새로 그림\n        ((findViewById<ListView>(R.id.%s)?.adapter) as? android.widget.BaseAdapter)?.notifyDataSetChanged()\n'%i))

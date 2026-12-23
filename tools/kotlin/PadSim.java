@@ -33,11 +33,15 @@ public final class PadSim {
     /** limit: 게임 속 몇 초까지 볼지. budget: 진짜 시간으로 몇 밀리초까지 돌릴지 */
     public static Report run(Stage st, int star, BasisLU from, int limit, long budget) {
         BasisLU lu = from.copy();
+        PadPreset.use(st, lu);
         // 전투 준비 화면에서 정한 배율이 섞이지 않게 함
         float hp = EStage.padHp, atk = EStage.padAtk;
         EStage.padHp = EStage.padAtk = 1f;
+        boolean delay = CommonStatic.getConfig().buttonDelay;
         Report r = new Report();
         try {
+            // 단추 지연이 켜져 있으면 한 번에 한 칸만 눌려서 자동 전투가 앞 칸만 쓰게 됨. 만들 때만 끔
+            CommonStatic.getConfig().buttonDelay = false;
             SBCtrl c = new SBCtrl(new CommonStatic.FakeKey() {
                 public boolean pressed(int i, int j) {
                     return false;
@@ -45,6 +49,7 @@ public final class PadSim {
 
                 public void remove(int i, int j) {}
             }, st, star, lu, new int[] { 1 }, 7L);
+            CommonStatic.getConfig().buttonDelay = delay;
             StageBasis sb = c.sb;
             List<int[]> order = new ArrayList<>();
             for (int i = 0; i < 10; i++) {
@@ -78,6 +83,7 @@ public final class PadSim {
                     r.best = PadCode.nameOf(lu.lu.fs[i / 5][i % 5]);
                 }
         } finally {
+            CommonStatic.getConfig().buttonDelay = delay;
             EStage.padHp = hp;
             EStage.padAtk = atk;
         }

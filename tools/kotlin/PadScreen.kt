@@ -52,6 +52,7 @@ abstract class PadScreen : AppCompatActivity() {
                     }
                     PadPrefs.useLineup(this@PadScreen)
                     if (this@PadScreen is CustomStudio) PadBackup.auto(this@PadScreen)
+                    PadDuel.clear()
                     PadCustom.pack()
                 }
                 list.removeAllViews()

@@ -42,8 +42,47 @@ import java.util.List;
 public final class PadCustom {
     private PadCustom() {}
 
+    /** 지금 고치는 팩의 번호. 비어 있으면 첫 팩 */
+    public static String current = "";
+
+    public static List<UserPack> packs() {
+        List<UserPack> l = new ArrayList<>();
+        for (UserPack p : UserProfile.getUserPacks())
+            if (p.editable && p.source instanceof Workspace && !PadDuel.isDuelPack(p))
+                l.add(p);
+        return l;
+    }
+
+    public static UserPack newPack(String name) throws Exception {
+        UserPack p = UserProfile.initJsonPack(Workspace.generatePackID());
+        p.desc.names.put(name);
+        p.desc.author = "";
+        current = p.getSID();
+        save();
+        return p;
+    }
+
+    /** 다른 팩이 이 팩의 것을 쓰고 있으면 그 팩 이름을 돌려줌 */
+    public static String usedBy(UserPack p) {
+        for (UserPack q : UserProfile.getUserPacks())
+            if (q != p && q.desc.dependency.contains(p.getSID()))
+                return q.desc.names.toString();
+        return null;
+    }
+
+    /** 팩을 통째로 지움. 편성에 있던 아군도 빠짐 */
+    public static void deletePack(UserPack p) {
+        for (Unit u : p.units.getList())
+            delete(p, u);
+        p.delete();
+        current = "";
+    }
+
     /** 편집할 수 있는 내 팩. 없으면 새로 만듦 */
     public static UserPack pack() throws Exception {
+        for (UserPack p : packs())
+            if (p.getSID().equals(current))
+                return p;
         for (UserPack p : UserProfile.getUserPacks())
             if (p.editable && p.source instanceof Workspace)
                 return p;

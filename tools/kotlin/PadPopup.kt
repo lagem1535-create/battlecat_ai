@@ -38,6 +38,7 @@ class PadApp : Application(), Application.ActivityLifecycleCallbacks {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(this)
+        PadCustom.current = getSharedPreferences("pad_settings", Context.MODE_PRIVATE).getString("pack", "") ?: ""
     }
 
     override fun onActivityPostCreated(a: Activity, b: Bundle?) {}

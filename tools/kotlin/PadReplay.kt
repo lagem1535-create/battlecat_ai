@@ -57,7 +57,7 @@ class PadReplay(val id: String, val title: String, val sub: String, val result: 
         @JvmStatic
         fun save(c: Context, bf: BattleField, end: String, keep: Boolean) {
             val x = bf as? SBCtrl ?: return
-            if (x.sb.time < 30) return
+            if (x.sb.time < 30 || PadDuel.isDuel(x.sb.st)) return
             try {
                 val r = x.data.clone()
                 r.action = x.re.action
@@ -140,7 +140,8 @@ class PadReplay(val id: String, val title: String, val sub: String, val result: 
             val top = row(button("전투 정보") { info() })
             val mark = button("여기까지 다시보기로 남기기") { PadReplay.save(a, v.painter.bf, "중간", true); StaticStore.showShortMessage(a, "공방의 다시보기에 남겼어요") }
             top.addView(mark)
-            if (rep) mark.visibility = View.GONE
+            val duel = PadDuel.isDuel(v.painter.bf.sb.st)
+            if (rep || duel) mark.visibility = View.GONE
             a.addContentView(top, FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = px(12f) })
             top.visibility = if (v.paused) View.VISIBLE else View.GONE
             val old = v.onPaused
@@ -148,12 +149,33 @@ class PadReplay(val id: String, val title: String, val sub: String, val result: 
             v.onPaused = {
                 old?.invoke(it)
                 top.visibility = if (it) View.VISIBLE else View.GONE
-                mark.visibility = if (v.painter.bf is SBCtrl) View.VISIBLE else View.GONE
+                mark.visibility = if (v.painter.bf is SBCtrl && !duel) View.VISIBLE else View.GONE
                 // 멈췄을 때 나오는 왼쪽 단추를 시간 막대가 가리지 않게 함
                 val on = it
                 line?.let { l -> l.layoutParams = (l.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = if (on) maxOf(panel.width, px(256f)) else 0 } }
             }
             if (rep) seek()
+            if (duel) judge()
+        }
+
+        /** 대결에서 한 편이 모두 쓰러지면 결과를 알려 줌 */
+        private fun judge() {
+            v.post(object : Runnable {
+                override fun run() {
+                    if (a.isFinishing || a.isDestroyed) return
+                    val sb = v.painter.bf.sb
+                    val w = PadDuel.winner(sb)
+                    if (w == 0) { v.postDelayed(this, 200); return }
+                    v.paused = true
+                    val first = (w == 1) != PadDuel.swapped
+                    val rest = if (w == 2) "" else PadDuel.left(sb, w)
+                    val d = androidx.appcompat.app.AlertDialog.Builder(a, PadPrefs.dialogTheme(a)).setTitle(if (w == 2) "비겼어요" else if (first) "첫째 편이 이겼어요!" else "둘째 편이 이겼어요!")
+                        .setMessage("${sb.time / 30}초 동안 싸웠어요." + if (rest.isEmpty()) "" else "\n\n남은 캐릭터\n$rest")
+                        .setPositiveButton("다시 싸우기") { _, _ -> v.reopenStage(sb.st, false) }
+                        .setNegativeButton("나가기") { _, _ -> SoundHandler.resetHandler(); a.finish() }.setCancelable(false).show()
+                    listOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE).forEach { d.getButton(it)?.setTextColor(0xFFE5630A.toInt()) }
+                }
+            })
         }
 
         private fun seek() {
@@ -229,6 +251,7 @@ class PadReplay(val id: String, val title: String, val sub: String, val result: 
                 prePos = r.sb.pos
             }
             a.intent.removeExtra("replay")
+            a.intent.putExtra("took", true)
             line?.let { (it.parent as? ViewGroup)?.removeView(it) }
             if (v.spd > 5) v.spd = 5
             v.onPaused?.invoke(v.paused)

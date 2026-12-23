@@ -74,6 +74,8 @@ class CustomStudio : PadScreen() {
     private var onImage: ((Bitmap) -> kotlin.Unit)? = null
     private var rawImage = false
     internal val more = PadMore(this)
+    internal val packs by lazy { PadPacks(this) }
+    private val duel by lazy { PadDuelPage(this) }
 
     /** 화면이 만들어지기 전에 등록해야 하는 파일 고르기 */
     internal fun registerPick(done: (Uri) -> kotlin.Unit) = registerForActivityResult(ActivityResultContracts.GetContent()) { if (it != null) done(it) }
@@ -116,7 +118,11 @@ class CustomStudio : PadScreen() {
             val s = StaticStore.transformIdentifier<Stage>(x)?.get()
             if (s != null) maker.guide(s, intent.getIntExtra("star", 0))
         }
-        PadDex.find(intent.getStringExtra("open"))?.let { if (it.value is Enemy) openEnemy(it.value) else openUnit((it.value as Form).unit) }
+        PadDex.find(intent.getStringExtra("open"))?.let {
+            // 다른 팩에서 만든 것이면 그 팩으로 바꾼 다음 엶
+            val id = if (it.value is Enemy) it.value.id.pack else (it.value as Form).uid.pack
+            PadCustom.packs().firstOrNull { p -> p.sid == id }?.let { p -> if (p !== pack) { usePack(p); redraw() } }
+            if (it.value is Enemy) openEnemy(it.value) else openUnit((it.value as Form).unit) }
         PadDex.find(intent.getStringExtra("base"))?.let { d ->
             dialog().setTitle("무엇으로 만들까요?").setItems(arrayOf("새 적", "새 아군")) { _, i -> if (i == 0) makeEnemy(d.value) else makeUnit(d.value) }.show()
         }
@@ -188,6 +194,19 @@ class CustomStudio : PadScreen() {
         (v?.img?.bimg() as? Bitmap)?.takeIf { !it.isRecycled }?.let { it.copy(Bitmap.Config.ARGB_8888, false) }
     } catch (e: Exception) { null }
 
+    /** 고칠 팩을 바꿈 */
+    internal fun usePack(p: UserPack) {
+        save()
+        PadCustom.current = p.sid
+        pack = p
+        getSharedPreferences("pad_settings", MODE_PRIVATE).edit().putString("pack", p.sid).apply()
+        PadCustom.map(p)
+        save()
+    }
+
+    /** 이 팩이 빌려 쓰는 팩들 */
+    internal val friends: List<UserPack> get() = pack.desc.dependency.mapNotNull { UserProfile.getUserPack(it) }
+
     internal fun iconOf(e: Enemy) = bmp(e.anim?.edi)
     internal fun iconOf(f: Form) = bmp(f.anim?.uni)
 
@@ -231,6 +250,9 @@ class CustomStudio : PadScreen() {
         }
         row("기존 스테이지 복사하기", "원래 스테이지의 적, 배율, 성을 바꿔요", R.drawable.pad_plus) { chooseStage() }
 
+        section("대결")
+        duel.homeRow()
+
         section("더 만들기")
         more.homeRows()
 
@@ -238,6 +260,7 @@ class CustomStudio : PadScreen() {
         row("팩 이름", "만든 것은 이 팩 하나에 모두 저장돼요") {
             askText("팩 이름", pack.desc.names.toString()) { if (it.isNotEmpty()) { pack.desc.names.put(it); save(); redraw() } }
         }.text = pack.desc.names.toString()
+        packs.packRow()
         row("백업과 되돌리기", "만든 것을 모두 파일로 저장하고 다시 불러와요", R.drawable.pad_bring) { backup() }
         row("팩 내보내기", "파일로 만들어 PC판 BCU나 다른 기기로 보내요", R.drawable.pad_share) { export() }
     }
@@ -370,10 +393,10 @@ class CustomStudio : PadScreen() {
     }
 
     internal fun chooseEnemy(done: (Enemy) -> kotlin.Unit): kotlin.Unit = grid("적 고르기",
-        (pack.enemies.list + UserProfile.getBCData().enemies.list).map { e -> Pick(nameOf(e), { iconOf(e) }, e) }) { done(it as Enemy) }
+        (pack.enemies.list + friends.flatMap { it.enemies.list } + UserProfile.getBCData().enemies.list).map { e -> Pick(nameOf(e), { iconOf(e) }, e) }) { done(it as Enemy) }
 
     internal fun chooseForm(done: (Form) -> kotlin.Unit): kotlin.Unit = grid("아군 고르기",
-        (pack.units.list + UserProfile.getBCData().units.list).flatMap { u -> u.forms.toList() }.map { f -> Pick(nameOf(f), { iconOf(f) }, f) }) { done(it as Form) }
+        (pack.units.list + friends.flatMap { it.units.list } + UserProfile.getBCData().units.list).flatMap { u -> u.forms.toList() }.map { f -> Pick(nameOf(f), { iconOf(f) }, f) }) { done(it as Form) }
 
     /** 검색할 수 있는 큰 그림 목록 */
     fun grid(title: String, all: List<Pick>, done: (Any) -> kotlin.Unit) {
@@ -578,7 +601,7 @@ class CustomStudio : PadScreen() {
     }
 
     /** 시험장에서 바로 전투. 저장된 편성은 바뀌지 않음 */
-    private fun fight(s: Stage, f: Form?) = guard {
+    internal fun fight(s: Stage, f: Form?) = guard {
         save()
         common.util.stage.EStage.padHp = 1f
         common.util.stage.EStage.padAtk = 1f
@@ -936,6 +959,7 @@ class CustomStudio : PadScreen() {
         switch("컨티뉴 금지", "", s.non_con) { s.non_con = it }
         switch("보스가 성을 지킴", "보스가 살아 있으면 성이 피해를 받지 않아요", s.bossGuard) { s.bossGuard = it }
 
+        packs.stageRows(s)
         more.stageRows(s)
 
         section("관리")

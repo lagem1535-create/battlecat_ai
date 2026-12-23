@@ -74,7 +74,7 @@ class PadMore(private val s: CustomStudio) {
     }
 
     private fun mine(id: Identifier<*>?) = id != null && id.pack == p.sid
-    private fun num(id: Identifier<*>?) = if (id == null) "없음" else if (mine(id)) "내 것 ${id.id}번" else "${id.id}번"
+    private fun num(id: Identifier<*>?) = if (id == null) "없음" else if (mine(id)) "내 것 ${id.id}번" else if (id.pack.length == 8) "빌린 것 ${id.id}번" else "${id.id}번"
 
     private fun png(b: Bitmap) = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
@@ -129,7 +129,7 @@ class PadMore(private val s: CustomStudio) {
     private fun castleIcon(c: CastleImg) = small(c.id, 110, 76) { c.img?.img?.bimg() as? Bitmap }
 
     fun pickBg(none: Boolean, done: (Identifier<Background>?) -> Unit) {
-        val all = p.bgs.list + bc.bgs.list
+        val all = p.bgs.list + s.friends.flatMap { it.bgs.list } + bc.bgs.list
         val first = if (none) listOf(Pick("없음", { null }, 0)) else emptyList()
         s.grid("배경 고르기", first + all.map { b -> Pick(num(b.id), { bgIcon(b) }, b, true) }) { done((it as? Background)?.id) }
     }
@@ -252,7 +252,7 @@ class PadMore(private val s: CustomStudio) {
     // ---- 성
 
     fun pickCastle(done: (Identifier<CastleImg>) -> Unit) {
-        val all = p.castles.list + CastleList.defset().flatMap { it.list }
+        val all = p.castles.list + s.friends.flatMap { it.castles.list } + CastleList.defset().flatMap { it.list }
         s.grid("성 고르기", all.map { c -> Pick(if (mine(c.id)) num(c.id) else "${c.id.pack.takeLast(1)}-${c.id.id}번", { castleIcon(c) }, c, true) }) { done((it as CastleImg).id) }
     }
 
@@ -294,7 +294,7 @@ class PadMore(private val s: CustomStudio) {
     fun stop() { player?.release(); player = null }
 
     fun pickMusic(done: (Identifier<Music>?) -> Unit): Unit = s.grid("음악 고르기",
-        listOf(Pick("없음", s.noIcon, 0)) + (p.musics.list + bc.musics.list).map { Pick(num(it.id), s.noIcon, it) }) { x ->
+        listOf(Pick("없음", s.noIcon, 0)) + (p.musics.list + s.friends.flatMap { it.musics.list } + bc.musics.list).map { Pick(num(it.id), s.noIcon, it) }) { x ->
         val m = x as? Music ?: return@grid done(null)
         play(m)
         s.dialog().setTitle("${num(m.id)} 음악을 쓸까요?").setMessage("지금 들려드리고 있어요").setPositiveButton("쓰기") { _, _ -> done(m.id) }.setNegativeButton("다시 고르기") { _, _ -> pickMusic(done) }
@@ -571,7 +571,7 @@ class PadMore(private val s: CustomStudio) {
         val r = PadPack.rules(t)
         fun num(title: String, sub: String, get: () -> Int, min: Int, max: Int, off: Int, unit: String, set: (Int) -> Unit) = s.number(title, sub, get, min, max, { if (it == off) "그대로" else "$it$unit" }, set)
         s.section("돈과 출격")
-        num("지갑 최대", "0은 그대로", { r.maxMoney }, 0, 10000000, 0, "원") { r.maxMoney = it }
+        num("지갑 최대", "정하면 돈을 가득 채우고 시작해요. 0은 그대로", { r.maxMoney }, 0, 10000000, 0, "원") { r.maxMoney = it }
         num("모든 가격", "모든 아군의 비용을 이 값으로. -1은 그대로", { r.globalCost }, -1, 1000000, -1, "원") { r.globalCost = it }
         num("모든 재생산 시간", "프레임. 30이 1초, 0은 그대로", { r.globalCooldown }, 0, 100000, 0, "프레임") { r.globalCooldown = it }
         num("필드에 나갈 수 있는 아군", "-1은 그대로", { r.maxUnitSpawn }, -1, 50, -1, "명") { r.maxUnitSpawn = it }
@@ -607,6 +607,10 @@ class PadMore(private val s: CustomStudio) {
         r.bannedCatCombo.toList().forEach { id -> s.row(all.firstOrNull { it.id.id == id }?.let { nameOf(it) } ?: "콤보 $id", "") { r.bannedCatCombo.remove(id); s.redraw() }.text = "풀기" }
         s.row("콤보 금지하기", "", R.drawable.pad_plus) { s.grid("냥콤보", all.filter { it.id.id !in r.bannedCatCombo }.map { Pick("${nameOf(it)}\n${effect(it)}", s.noIcon, it) }) { r.bannedCatCombo.add((it as Combo).id.id); s.redraw() } }
 
+        s.section("금지한 본능 구슬")
+        r.bannedOrb.toList().sorted().forEach { k -> s.row(ORBS.getOrElse(k) { "구슬 $k" }, "이 스테이지에서는 효과가 없어요") { r.bannedOrb.remove(k); s.redraw() }.text = "풀기" }
+        s.row("구슬 금지하기", "", R.drawable.pad_plus) { s.grid("본능 구슬", ORBS.indices.filter { it !in r.bannedOrb }.map { Pick(ORBS[it], s.noIcon, it) }) { r.bannedOrb.add(it as Int); s.redraw() } }
+
         s.section("피버")
         val f = r.fever
         s.switch("피버 쓰기", "적을 쓰러뜨려 게이지를 채우면 피버가 켜져요", f.enabled) { f.enabled = it; s.redraw() }
@@ -614,7 +618,23 @@ class PadMore(private val s: CustomStudio) {
             s.number("필요한 점수", "", { f.maxPoints }, 1, 100000000) { f.maxPoints = it }
             s.number("피버 시간", "", { f.duration }, 1, 100000, { "${it / 30f}초" }) { f.duration = it }
             s.number("쓰러뜨릴 때 점수", "적이 주는 돈의 몇 %인지", { f.killMultiplier }, 0, 100000, { "$it%" }) { f.killMultiplier = it }
+            s.section("비용마다 받는 피버 점수")
+            // 비용이 낮은 것부터 차례대로 쓰임
+            f.bonusCost.indices.filter { f.bonusCost[it] > 0 }.forEach { i ->
+                s.row("${f.bonusCost[i]}원까지", "아군을 낼 때 비용의 이만큼이 점수가 돼요") {
+                    s.dialog().setTitle("${f.bonusCost[i]}원까지").setItems(arrayOf("비용 바꾸기", "점수 바꾸기", "빼기")) { _, k ->
+                        if (k == 0) s.askNumber("비용", f.bonusCost[i], 1, 1000000) { f.bonusCost[i] = it; f.normalize(); s.redraw() }
+                        if (k == 1) s.askNumber("비용의 몇 %", f.bonusPercent[i], 0, 100000) { f.bonusPercent[i] = it; s.redraw() }
+                        if (k == 2) { f.bonusCost[i] = -1; f.normalize(); s.redraw() }
+                    }.show()
+                }.text = "${f.bonusPercent[i]}%"
+            }
+            if (f.bonusCost.any { it <= 0 }) s.row("한 줄 더하기", "", R.drawable.pad_plus) {
+                s.askNumber("몇 원까지인가요?", (f.bonusCost.max() + 1000).coerceAtLeast(1000), 1, 1000000) { c -> f.bonusCost.indexOfFirst { it <= 0 }.let { f.bonusCost[it] = c; f.bonusPercent[it] = 10 }; f.normalize(); s.redraw() }
+            }
+            s.section("시간 보너스")
             s.number("처음 점수 배율", "시간이 지나면 100%로 내려가요", { f.timeBonusStart }, 0, 100000, { "$it%" }) { f.timeBonusStart = it }
+            s.number("100%로 내려가는 시간", "-1이면 도장 시간이나 3분에 맞춰요. 0은 보너스 없음", { f.timeBonusFrames }, -1, 1000000, { if (it < 0) "자동" else if (it == 0) "없음" else s.frames(it) }) { f.timeBonusFrames = it }
         }
         s.section("관리")
         s.row("특별 규칙 모두 지우기", "") { s.ask("특별 규칙을 모두 지울까요?", "지우기") { t.lim.stageLimit = null; s.goUp() } }
@@ -979,6 +999,8 @@ class PadMore(private val s: CustomStudio) {
         private val SCORES = listOf("공격력 낮추기", "멈추기", "느리게 하기", "날려 버리기", "엄청 강하다", "맷집이 좋다", "초 데미지", "초 맷집이 좋다", "극 데미지")
         private val TALENT_BASE = listOf("체력 올리기(%)", "공격력 올리기(%)", "이동 속도 올리기", "출격 비용 줄이기", "재생산 시간 줄이기", "넉백 횟수 늘리기", "공격 간격 줄이기", "공격력 더 올리기(%)", "체력 더 올리기(%)")
         private val TARGETS = listOf(Data.TCH_N.toInt() to "보통", Data.TCH_KB.toInt() to "밀려나는 중", Data.TCH_UG.toInt() to "땅속", Data.TCH_CORPSE.toInt() to "시체", Data.TCH_SOUL.toInt() to "영혼", Data.TCH_EX.toInt() to "그 밖의 특별한 상태", Data.TCH_ZOMBX.toInt() to "되살릴 수 있는 시체", Data.TCH_ENTER.toInt() to "막 나온 상태")
+        private val ORBS = listOf("공격력 올리기", "받는 피해 줄이기", "엄청 강하다", "초 데미지", "맷집이 좋다", "쓰러질 때 열파", "파동 저항", "비용 돌려받기", "밀치기 저항", "레전드 스토리 강화", "초생명체 특효", "대포 충전", "독 데미지 저항", "공격 무효", "느리게 저항", "저주 저항", "신 레전드 강화",
+            "열파 반격", "광폭화", "재생산 줄이기", "멈춤 저항", "약화 저항", "비용 줄이기", "열파 저항", "현상금", "폭파 저항")
         private val LOWER = setOf("공격 간격(초)", "비용(2장)", "재생산(초)")
         private val MODIF = mapOf(0 to "부모", 1 to "번호", 2 to "그림 조각", 3 to "앞뒤 순서", 4 to "가로 위치", 5 to "세로 위치", 6 to "가로 중심", 7 to "세로 중심", 8 to "크기", 9 to "가로 크기", 10 to "세로 크기", 11 to "기울기", 12 to "투명도", 13 to "좌우 뒤집기", 14 to "위아래 뒤집기", 50 to "가로로 이어 붙이기", 52 to "세로로 이어 붙이기", 53 to "전체 크기")
         private const val MANUAL = "PC판 BCU와 같은 형식이에요.\n\n그림 자르기 (imgcut)\n가로 자리, 세로 자리, 너비, 높이, 이름\n\n부위 (mamodel)\n부모 부위, 번호, 그림 조각, 앞뒤 순서, 가로 위치, 세로 위치, 가로 중심, 세로 중심, 가로 크기, 세로 크기, 기울기, 투명도, 빛 효과, 이름\n\n움직임 (maanim)\n부위, 바꿀 값, 되풀이, 시작, 끝, 이름\n그다음 줄에 점의 수\n그다음부터 프레임, 값, 바뀌는 방법, 세기\n\n크기는 1000이 100%, 기울기는 3600이 한 바퀴, 투명도는 1000이 다 보이는 값이에요. 줄을 더하거나 빼면 위에 있는 줄 수도 바꿔 주세요."
