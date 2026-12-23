@@ -156,6 +156,11 @@ public final class PadCustom {
                 if (src.id.pack.equals(Identifier.DEF) && l.castle_0 < 100 && l.spawn_0 > 0 && !src.trail)
                     l.spawn_0 = l.spawn_1 = 0;
             }
+            // 엔진의 복사는 금지 목록을 원본과 같이 쓰므로 따로 가짐
+            if (st.lim != null && st.lim.stageLimit != null) {
+                st.lim.stageLimit.bannedCatCombo = new java.util.HashSet<>(st.lim.stageLimit.bannedCatCombo);
+                st.lim.stageLimit.bannedOrb = new java.util.HashSet<>(st.lim.stageLimit.bannedOrb);
+            }
         }
         st.names.put(name);
         sm.add(st);

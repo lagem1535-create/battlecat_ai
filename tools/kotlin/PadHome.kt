@@ -58,7 +58,7 @@ class PadPreview(c: Context, private val src: common.util.anim.AnimU<*>) : View(
 
     init {
         contentDescription = "캐릭터 미리보기"
-        setOnClickListener { type = when (type) { AnimU.UType.WALK -> AnimU.UType.ATK; AnimU.UType.ATK -> AnimU.UType.HB; else -> AnimU.UType.WALK } }
+        setOnClickListener { type = when (type) { AnimU.UType.WALK -> AnimU.UType.ATK; AnimU.UType.ATK -> AnimU.UType.HB; AnimU.UType.SOUL -> AnimU.UType.SOUL; else -> AnimU.UType.WALK } }
     }
 
     override fun onDraw(c: Canvas) {

@@ -78,7 +78,11 @@ object PadArt {
         val cfg = common.CommonStatic.getConfig()
         val ref = cfg.ref
         cfg.ref = false
-        try { a.getEAnim(AnimU.UType.WALK).draw(cv, P(300f, 500f), siz) } finally { cfg.ref = ref }
+        try {
+            // 영혼은 움직임이 하나뿐이고, 처음에는 안 보일 수 있어서 조금 지난 모습을 씀
+            val e = if (a.anims.size == 1) a.getEAnim(AnimU.UType.SOUL).also { it.setTime(it.len() / 3f) } else a.getEAnim(AnimU.UType.WALK)
+            e.draw(cv, P(300f, 500f), siz)
+        } finally { cfg.ref = ref }
         b
     } catch (e: Exception) { e.printStackTrace(); null }
 

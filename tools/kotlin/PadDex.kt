@@ -27,7 +27,7 @@ import common.util.unit.Form
 class PadDex private constructor(val key: String, val name: String, val value: Any) {
     val anim: AnimU<*> get() = if (value is Enemy) value.anim else (value as Form).anim
     val icon: Bitmap? get() = try {
-        ((if (value is Enemy) anim.edi else anim.uni)?.img?.bimg() as? Bitmap)?.takeIf { !it.isRecycled }
+        ((if (value is Enemy) anim.edi else anim.uni)?.img?.bimg() as? Bitmap)?.takeIf { !it.isRecycled }?.copy(Bitmap.Config.ARGB_8888, false)
     } catch (e: Exception) { null }
 
     companion object {

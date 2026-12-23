@@ -19,7 +19,7 @@ sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
  ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".PadAiScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.7.0"'),('versionCode 1\n','versionCode 10\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.8.0"'),('versionCode 1\n','versionCode 11\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -558,3 +558,14 @@ sub(M+'AndroidManifest.xml',('        android:allowBackup="true"\n','        and
 wr(M+'res/xml/pad_network.xml','<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted="true" />\n    <domain-config cleartextTrafficPermitted="false">\n        <domain includeSubdomains="true">anthropic.com</domain>\n        <domain includeSubdomains="true">github.com</domain>\n        <domain includeSubdomains="true">githubusercontent.com</domain>\n    </domain-config>\n</network-security-config>\n')
 
 sub(M+'AndroidManifest.xml',('        android:networkSecurityConfig=','        android:name=".PadApp"\n        android:networkSecurityConfig='))
+
+# --- 다시보기, 전투 정보, 아이템 금지
+sub(J+'BattleSimulation.kt',
+ ('val ctrl = SBCtrl(AndroidKeys(), stg, star, lu, intArrayOf(item), r.nextLong())','val replay = PadReplay.open(this@BattleSimulation)\n                val ctrl: common.battle.BattleField = replay ?: SBCtrl(AndroidKeys(), stg, star, lu, intArrayOf(PadReplay.items(stg, star, item)), r.nextLong())'),
+ ('BattleView(this@BattleSimulation, ctrl, 1, axis','BattleView(this@BattleSimulation, ctrl, if (replay == null) 1 else 0, axis'),
+ ('                battleView.initialized = true\n','                battleView.initialized = true\n                PadReplay.attach(this@BattleSimulation, battleView, fast, slow)\n'))
+sub(J+'androidutil/battle/BattleView.kt',
+ ('    private fun showBattleResult(win: Boolean) {\n','    private fun showBattleResult(win: Boolean) {\n        if (painter.bf !is SBCtrl) return\n        com.mandarin.bcu.PadReplay.save(context, painter.bf, if (win) "이김" else "짐", false)\n'),
+ ('        intent.putExtra("size", painter.bf.sb.siz)\n','        activity.intent.getStringExtra("replay")?.let { intent.putExtra("replay", it) }\n        intent.putExtra("size", painter.bf.sb.siz)\n'))
+# --- 내 팩의 음악은 작업 폴더의 파일을 바로 씀
+sub(J+'androidutil/io/AContext.kt',('        return if(m.id.pack == Identifier.DEF) {\n','        ((common.pack.UserProfile.getUserPack(m.id.pack)?.source) as? common.pack.Source.Workspace)?.let { return it.getMusFile(m.id) }\n\n        return if(m.id.pack == Identifier.DEF) {\n'))

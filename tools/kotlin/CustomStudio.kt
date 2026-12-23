@@ -66,12 +66,19 @@ class CustomStudio : PadScreen() {
     internal class Page(val title: () -> String, var scroll: Int = 0, val build: () -> kotlin.Unit)
 
     /** 고르기 창의 한 칸 */
-    class Pick(val name: String, val icon: () -> Bitmap?, val value: Any)
+    class Pick(val name: String, val icon: () -> Bitmap?, val value: Any, val slow: Boolean = false)
 
     internal val pages = ArrayList<Page>()
     internal lateinit var pack: UserPack
     private var ready = false
     private var onImage: ((Bitmap) -> kotlin.Unit)? = null
+    private var rawImage = false
+    internal val more = PadMore(this)
+
+    /** 화면이 만들어지기 전에 등록해야 하는 파일 고르기 */
+    internal fun registerPick(done: (Uri) -> kotlin.Unit) = registerForActivityResult(ActivityResultContracts.GetContent()) { if (it != null) done(it) }
+
+    internal fun goUp() = goBack()
 
     private val imagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         val f = onImage
@@ -79,6 +86,7 @@ class CustomStudio : PadScreen() {
         if (uri == null || f == null) return@registerForActivityResult
         val b = readImage(uri)
         if (b == null) return@registerForActivityResult StaticStore.showShortMessage(this, "그림을 읽지 못했어요")
+        if (rawImage) return@registerForActivityResult f(b)
         val cut = PadArt.cutBack(b)
         if (cut == null) return@registerForActivityResult f(b)
         val v = android.widget.ImageView(this).apply { setImageBitmap(cut); setBackgroundColor(0xFF9FB4C8.toInt()); adjustViewBounds = true; maxHeight = px(260f); setPadding(px(12f), px(12f), px(12f), px(12f)) }
@@ -120,7 +128,14 @@ class CustomStudio : PadScreen() {
         (CommonStatic.ctx as AContext).updateActivity(this)
     }
 
+    /** 전투에서 돌아오면 지워진 그림을 다시 읽음 */
+    override fun onRestart() {
+        super.onRestart()
+        if (ready && closing == null) redraw()
+    }
+
     override fun onPause() {
+        more.stop()
         try { closing?.invoke() } catch (e: Exception) { e.printStackTrace() }
         save()
         super.onPause()
@@ -168,14 +183,15 @@ class CustomStudio : PadScreen() {
     internal fun nameOf(s: Stage) = (MultiLangCont.get(s) ?: s.names.toString()).ifBlank { "스테이지 ${s.id.id}" }
     internal fun nameOf(s: StageMap) = (MultiLangCont.get(s) ?: s.names.toString()).ifBlank { "맵 ${s.id.id}" }
 
-    private fun bmp(v: common.system.VImg?): Bitmap? = try {
-        (v?.img?.bimg() as? Bitmap)?.takeIf { !it.isRecycled }
+    internal fun bmp(v: common.system.VImg?): Bitmap? = try {
+        // 전투가 끝나면 엔진이 원래 그림을 지우므로 따로 복사해서 보여 줌
+        (v?.img?.bimg() as? Bitmap)?.takeIf { !it.isRecycled }?.let { it.copy(Bitmap.Config.ARGB_8888, false) }
     } catch (e: Exception) { null }
 
     internal fun iconOf(e: Enemy) = bmp(e.anim?.edi)
     internal fun iconOf(f: Form) = bmp(f.anim?.uni)
 
-    private fun frames(n: Int) = "${n}프레임 (${String.format(Locale.US, "%.1f", n / 30f)}초)"
+    internal fun frames(n: Int) = "${n}프레임 (${String.format(Locale.US, "%.1f", n / 30f)}초)"
 
     // ---- 첫 화면
 
@@ -205,7 +221,7 @@ class CustomStudio : PadScreen() {
 
         section("스테이지")
         pack.mc.maps.list.flatMap { it.list.list }.filter { !PadCustom.isTrial(it) }.forEach { s ->
-            row(nameOf(s), "성 체력 ${s.health}, 등장 줄 ${s.data.datas.size}개", R.drawable.pad_castle) { openStage(s) }.text = "편집"
+            row(nameOf(s), "${if (pack.mc.maps.list.size > 1) nameOf(s.cont) + ", " else ""}성 체력 ${s.health}, 등장 줄 ${s.data.datas.size}개", R.drawable.pad_castle) { openStage(s) }.text = "편집"
         }
         row("빠른 스테이지 만들기", "난이도만 고르면 적과 보스가 채워져요", R.drawable.pad_battle) { quickStage() }
         row("빈 스테이지 만들기", "처음부터 직접 만들어요", R.drawable.pad_plus) {
@@ -214,6 +230,9 @@ class CustomStudio : PadScreen() {
             openStage(s)
         }
         row("기존 스테이지 복사하기", "원래 스테이지의 적, 배율, 성을 바꿔요", R.drawable.pad_plus) { chooseStage() }
+
+        section("더 만들기")
+        more.homeRows()
 
         section("내 팩")
         row("팩 이름", "만든 것은 이 팩 하나에 모두 저장돼요") {
@@ -290,7 +309,8 @@ class CustomStudio : PadScreen() {
     }
 
     /** 사진 고르기 */
-    fun pickImage(done: (Bitmap) -> kotlin.Unit) {
+    fun pickImage(raw: Boolean = false, done: (Bitmap) -> kotlin.Unit) {
+        rawImage = raw
         onImage = done
         pickFile { imagePicker.launch("image/*") }
     }
@@ -349,10 +369,10 @@ class CustomStudio : PadScreen() {
         }.show()
     }
 
-    private fun chooseEnemy(done: (Enemy) -> kotlin.Unit): kotlin.Unit = grid("적 고르기",
+    internal fun chooseEnemy(done: (Enemy) -> kotlin.Unit): kotlin.Unit = grid("적 고르기",
         (pack.enemies.list + UserProfile.getBCData().enemies.list).map { e -> Pick(nameOf(e), { iconOf(e) }, e) }) { done(it as Enemy) }
 
-    private fun chooseForm(done: (Form) -> kotlin.Unit): kotlin.Unit = grid("아군 고르기",
+    internal fun chooseForm(done: (Form) -> kotlin.Unit): kotlin.Unit = grid("아군 고르기",
         (pack.units.list + UserProfile.getBCData().units.list).flatMap { u -> u.forms.toList() }.map { f -> Pick(nameOf(f), { iconOf(f) }, f) }) { done(it as Form) }
 
     /** 검색할 수 있는 큰 그림 목록 */
@@ -389,7 +409,16 @@ class CustomStudio : PadScreen() {
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
-                if (withIcon) (box.getChildAt(0) as ImageView).setImageBitmap(shown[p].icon())
+                if (withIcon) {
+                    val v = box.getChildAt(0) as ImageView
+                    val k = shown[p]
+                    v.tag = k
+                    // 그리는 데 오래 걸리는 그림은 뒤에서 만들어 목록이 멈추지 않게 함
+                    if (!k.slow) v.setImageBitmap(k.icon()) else {
+                        v.setImageBitmap(null)
+                        painter.execute { if (v.tag === k) { val b = k.icon(); runOnUiThread { if (v.tag === k) v.setImageBitmap(b) } } }
+                    }
+                }
                 (box.getChildAt(box.childCount - 1) as TextView).text = shown[p].name
                 return box
             }
@@ -438,7 +467,9 @@ class CustomStudio : PadScreen() {
         d.show()
     }
 
-    private val noIcon: () -> Bitmap? = { null }
+    private val painter = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    internal val noIcon: () -> Bitmap? = { null }
 
     // ---- 만들기
 
@@ -494,7 +525,7 @@ class CustomStudio : PadScreen() {
         return b
     }
 
-    private fun fit(b: Bitmap, r: RectF): RectF {
+    internal fun fit(b: Bitmap, r: RectF): RectF {
         val s = minOf(r.width() / b.width, r.height() / b.height)
         val w = b.width * s / 2
         val h = b.height * s / 2
@@ -542,7 +573,7 @@ class CustomStudio : PadScreen() {
         section("관리")
         row("이 적 복제하기", "똑같은 적을 하나 더 만들어요") { pages.removeAt(pages.size - 1); makeEnemy(e) }
         row("이 적 지우기", "스테이지에 넣은 등장 줄도 함께 지워져요") {
-            ask("${nameOf(e)} 을(를) 지울까요? 되돌릴 수 없어요.", "지우기") { look(e.anim as AnimCE).forget(); PadCustom.delete(pack, e); goBack() }
+            ask("${nameOf(e)} 을(를) 지울까요? 되돌릴 수 없어요.", "지우기") { look(e.anim as AnimCE).forget(); PadPack.dropEnemy(pack, e.id); PadCustom.delete(pack, e); goBack() }
         }
     }
 
@@ -609,6 +640,7 @@ class CustomStudio : PadScreen() {
         row("이 아군 지우기", "편성에서도 빠져요") {
             ask("${nameOf(u.forms[0])} 을(를) 지울까요? 되돌릴 수 없어요.", "지우기") {
                 u.forms.forEach { look(it.anim as AnimCE).forget() }
+                PadPack.dropUnit(pack, u)
                 PadCustom.delete(pack, u)
                 StaticStore.saveLineUp(this, true)
                 goBack()
@@ -647,7 +679,7 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun nameRow(now: String, set: (String) -> kotlin.Unit) {
+    internal fun nameRow(now: String, set: (String) -> kotlin.Unit) {
         row("이름", "") { askText("이름", now) { if (it.isNotEmpty()) { set(it); redraw() } } }.text = now
     }
 
@@ -656,6 +688,7 @@ class CustomStudio : PadScreen() {
         row("동작 만들기", "걷기, 공격, 넉백을 골라 넣거나 말로 만들어요", R.drawable.pad_play) { PadMoves(this, maker, d, a, f).open() }
         row("색과 크기", "몸 전체의 색과 크기를 바꿔요", R.drawable.pad_fill) { openLook(d, a, f) }
         row("내 그림으로 바꾸기", "그림이나 사진 한 장이 캐릭터가 돼요. 배경이 투명한 PNG가 좋아요", R.drawable.pad_image) {
+            rawImage = false
             onImage = { b ->
                 askNumber("캐릭터 키", 150, 30, 2000) { h ->
                     guard {
@@ -670,6 +703,7 @@ class CustomStudio : PadScreen() {
             }
             pickFile { imagePicker.launch("image/*") }
         }
+        more.rawRows(a, f)
         row("좌우 뒤집기", "캐릭터가 반대쪽을 보면 눌러 주세요") {
             PadCustom.flip(a)
             PadCustom.refreshLimit(d, a)
@@ -706,19 +740,12 @@ class CustomStudio : PadScreen() {
         row("켜고 끄는 능력", ABI.filter { d.abi and it.first != 0 }.joinToString(", ") { it.second }.ifEmpty { "없음" }) { openAbi(d) }
         val on = (0 until Data.PROC_TOT.toInt()).filter { i -> d.atks.indices.any { PadCustom.proc(d, it, i).exists() } }
         row("특수능력", on.joinToString(", ") { procName(it) }.ifEmpty { "없음" }) { openProcs(d, 0) }.text = "${on.size}개"
+        more.entityRows(d, unit)
     }
 
-    private fun openAttack(d: CustomEntity, i: Int): kotlin.Unit = open({ "${i + 1}번째 공격" }) {
+    internal fun openAttack(d: CustomEntity, i: Int): kotlin.Unit = open({ "${i + 1}번째 공격" }) {
         val a = d.atks[i]
-        section("공격")
-        number("공격력", "", { a.atk }, -100000000, Int.MAX_VALUE) { a.atk = it }
-        number("준비 시간", if (i == 0) "공격 동작을 시작하고 맞을 때까지" else "앞 공격이 맞은 뒤부터", { a.pre }, if (i == 0) 1 else 0, 100000, ::frames) { a.pre = it }
-        switch("범위 공격", "끄면 한 명만 맞아요", a.range) { a.range = it }
-
-        section("원거리와 전방위")
-        number("맞는 범위 시작", "시작과 끝이 모두 0이면 보통 공격", { a.ld0 }, -100000, 100000) { a.ld0 = it }
-        number("맞는 범위 끝", "", { a.ld1 }, -100000, 100000) { a.ld1 = it }
-
+        more.attackRows(a, i > 0)
         if (!d.common) {
             section("이 공격의 특수능력")
             row("특수능력", "이 공격에만 적용돼요") { openProcs(d, i) }
@@ -729,7 +756,7 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun traits(d: CustomEntity) = TRAITS.filter { (id, _) -> d.getTraits().any { it.id.pack == Identifier.DEF && it.id.id == id } }.map { it.second }
+    private fun traits(d: CustomEntity) = TRAITS.filter { (id, _) -> d.getTraits().any { it.id.pack == Identifier.DEF && it.id.id == id } }.map { it.second } + rawTraits(d).filter { it.id.pack != Identifier.DEF }.map { it.name }
 
     private fun openTraits(d: CustomEntity, unit: Boolean): kotlin.Unit = open({ if (unit) "대상 속성" else "속성" }) {
         section(if (unit) "능력이 통하는 적" else "이 적의 속성")
@@ -738,9 +765,13 @@ class CustomStudio : PadScreen() {
             val t = all.get(id) ?: return@forEach
             switch(name, "", rawTraits(d).contains(t)) { on -> if (on) { if (!rawTraits(d).contains(t)) rawTraits(d).add(t) } else rawTraits(d).remove(t) }
         }
+        if (pack.traits.list.isNotEmpty()) section("내가 만든 속성")
+        pack.traits.list.forEach { t ->
+            switch(t.name, "", rawTraits(d).contains(t)) { on -> if (on) { if (!rawTraits(d).contains(t)) rawTraits(d).add(t) } else rawTraits(d).remove(t) }
+        }
     }
 
-    private fun rawTraits(d: CustomEntity) = (d as common.battle.data.DataEntity).traits
+    internal fun rawTraits(d: CustomEntity) = (d as common.battle.data.DataEntity).traits
 
     private fun openAbi(d: CustomEntity): kotlin.Unit = open({ "켜고 끄는 능력" }) {
         section("능력")
@@ -759,7 +790,7 @@ class CustomStudio : PadScreen() {
         return PROC_NAMES[key] ?: lang?.takeIf { it.isNotBlank() } ?: key
     }
 
-    private fun openProcs(d: CustomEntity, atk: Int): kotlin.Unit = open({ "특수능력" }) {
+    internal fun openProcs(d: CustomEntity, atk: Int): kotlin.Unit = open({ "특수능력" }) {
         val all = (0 until Data.PROC_TOT.toInt()).toList()
         val (on, off) = all.partition { PadCustom.proc(d, atk, it).exists() }
         if (on.isNotEmpty()) {
@@ -787,6 +818,22 @@ class CustomStudio : PadScreen() {
         val n = try { b?.nameValue } catch (e: Exception) { null }
         val t = try { b?.toolTipValue } catch (e: Exception) { null }
         return (n?.takeIf { it.isNotBlank() } ?: FIELD_NAMES[name] ?: name) to t.orEmpty().replace(Regex("<[^>]+>"), "")
+    }
+
+    /** 특별 공격처럼 따로 있는 능력 묶음을 고침 */
+    internal fun openProcSet(d: CustomEntity, set: Data.Proc): kotlin.Unit = open({ "특수능력" }) {
+        val (on, off) = (0 until Data.PROC_TOT.toInt()).partition { set.getArr(it).exists() }
+        fun edit(i: Int): kotlin.Unit = open({ procName(i) }) {
+            val item = set.getArr(i)
+            section("설정")
+            fieldRows(item, item, i, "")
+            section("관리")
+            row("이 능력 끄기", "모든 값을 0으로 돌려요") { PadCustom.disable(d, item); goBack() }
+        }
+        if (on.isNotEmpty()) section("켜진 능력")
+        on.forEach { i -> row(procName(i), tip(i)) { edit(i) }.text = "편집" }
+        section("추가할 수 있는 능력")
+        off.forEach { i -> row(procName(i), tip(i)) { PadCustom.enable(d, set.getArr(i), procFields[i].name); edit(i) }.text = "켜기" }
     }
 
     private fun fieldRows(root: Data.Proc.ProcItem, obj: Any, i: Int, pre: String) {
@@ -824,8 +871,8 @@ class CustomStudio : PadScreen() {
                     .setItems(arrayOf("적에서 고르기", "아군에서 고르기")) { _, k ->
                         if (k == 0) chooseEnemy { put(it.id) } else chooseForm { put(it.uid) }
                     }.show()
-                f.name == "mus" -> askNumber("음악 번호", now?.id ?: 0, 0, UserProfile.getBCData().musics.size() - 1) { put(Identifier(Identifier.DEF, Music::class.java, it)) }
-                else -> askNumber("배경 번호", now?.id ?: 0, 0, UserProfile.getBCData().bgs.size() - 1) { k -> UserProfile.getBCData().bgs.get(k)?.let { put(it.id) } }
+                f.name == "mus" -> more.pickMusic { put(it) }
+                else -> more.pickBg(false) { put(it) }
             }
         }.text = name
     }
@@ -866,11 +913,11 @@ class CustomStudio : PadScreen() {
         section("등장하는 적")
         s.data.datas.forEach { l ->
             val e = Identifier.get(l.enemy)
-            row((e as? Enemy)?.let { nameOf(it) } ?: "알 수 없는 적", "체력 ${l.multiple}%, 공격력 ${l.mult_atk}%, ${if (l.number == 0) "무한" else "${l.number}마리"}, 시작 ${frames(kotlin.math.abs(l.spawn_0))}${if (l.boss > 0) ", 보스" else ""}",
+            row(more.nameOf(e), "체력 ${l.multiple}%, 공격력 ${l.mult_atk}%, ${if (l.number == 0) "무한" else "${l.number}마리"}, 시작 ${frames(kotlin.math.abs(l.spawn_0))}${if (l.boss > 0) ", 보스" else ""}",
                 (e as? Enemy)?.let { iconOf(it) }) { openLine(s, l) }.text = "편집"
         }
-        row("적 추가", "내가 만든 적도 넣을 수 있어요", R.drawable.pad_plus) {
-            chooseEnemy { e -> val l = PadCustom.addLine(s, e); redraw(); openLine(s, l) }
+        row("적 추가", "내가 만든 적과 무작위 적도 넣을 수 있어요", R.drawable.pad_plus) {
+            more.chooseAny { e -> val l = PadCustom.addLine(s, e); redraw(); openLine(s, l) }
         }
         if (s.data.datas.isNotEmpty()) row("모든 적 배율 한꺼번에 바꾸기", "지금 배율에 곱해요") {
             askNumber("몇 %로 바꿀까요? (100 = 그대로)", 100, 1, 100000) { m ->
@@ -889,11 +936,7 @@ class CustomStudio : PadScreen() {
         switch("컨티뉴 금지", "", s.non_con) { s.non_con = it }
         switch("보스가 성을 지킴", "보스가 살아 있으면 성이 피해를 받지 않아요", s.bossGuard) { s.bossGuard = it }
 
-        section("배경과 음악")
-        val bgs = UserProfile.getBCData().bgs
-        number("배경 번호", "", { s.bg?.id ?: 0 }, 0, bgs.size() - 1) { k -> bgs.get(k)?.let { s.bg = it.id } }
-        number("음악 번호", "", { s.mus0?.id ?: 0 }, 0, UserProfile.getBCData().musics.size() - 1) { s.mus0 = Identifier(Identifier.DEF, Music::class.java, it) }
-        row("성 모양 가져오기", "다른 스테이지의 적 성을 써요") { chooseCastle(s) }.text = s.castle?.let { "${it.id}번" } ?: "기본"
+        more.stageRows(s)
 
         section("관리")
         row("이 스테이지 복제하기", "") { val n = PadCustom.newStage(pack, s, 0, nameOf(s) + " 복사"); pages.removeAt(pages.size - 1); save(); openStage(n) }
@@ -904,20 +947,10 @@ class CustomStudio : PadScreen() {
 
     private fun scale(v: Int, m: Int) = (v.toLong() * m / 100).coerceIn(1, 100000000).toInt()
 
-    private fun chooseCastle(s: Stage) {
-        val seen = LinkedHashMap<Identifier<CastleImg>, Stage>()
-        MapColc.values().forEach { mc -> mc.maps.list.forEach { m -> m.list.list.forEach { t -> t.castle?.let { c -> if (!seen.containsKey(c)) seen[c] = t } } } }
-        grid("성 고르기", seen.map { (id, _) -> Pick("${id.pack.takeLast(1)}-${id.id}번", { bmp(try { id.get()?.img } catch (e: Exception) { null }) }, id) }) {
-            @Suppress("UNCHECKED_CAST")
-            s.castle = it as Identifier<CastleImg>
-            redraw()
-        }
-    }
-
-    private fun openLine(s: Stage, l: SCDef.Line): kotlin.Unit = open({ (Identifier.get(l.enemy) as? Enemy)?.let { nameOf(it) } ?: "적" }) {
-        val e = Identifier.get(l.enemy) as? Enemy
+    private fun openLine(s: Stage, l: SCDef.Line): kotlin.Unit = open({ more.nameOf(Identifier.get(l.enemy)) }) {
+        val e = Identifier.get(l.enemy)
         section("적")
-        row(e?.let { nameOf(it) } ?: "적", "눌러서 다른 적으로 바꿔요", e?.let { iconOf(it) }) { chooseEnemy { l.enemy = it.id; redraw() } }.text = "바꾸기"
+        row(more.nameOf(e), "눌러서 다른 적으로 바꿔요", (e as? Enemy)?.let { iconOf(it) }) { more.chooseAny { l.enemy = it.id; redraw() } }.text = "바꾸기"
 
         section("배율")
         number("체력 배율", "100%가 원래 체력", { l.multiple }, 1, 100000000, { "$it%" }) { l.multiple = it }
@@ -932,6 +965,7 @@ class CustomStudio : PadScreen() {
         number("성 체력 조건", "적 성 체력이 이만큼 이하일 때 나와요. 0은 이 적이 성이 돼요", { l.castle_0 }, 0, 100, { "$it%" }) { l.castle_0 = it }
         number("쓰러뜨린 적 수 조건", "이만큼 쓰러뜨린 뒤 나와요", { l.kill_count }, 0, 100000, { "${it}마리" }) { l.kill_count = it }
         pick("보스", "나올 때 아군을 밀어내요", listOf("아니요" to 0, "보스" to 1, "보스 (화면 흔들림)" to 2), { l.boss }) { l.boss = it }
+        more.lineRows(s, l)
 
         section("관리")
         row("이 줄 복제하기", "") { val d = s.data.datas.toMutableList(); d.add(l.clone()); s.data.datas = d.toTypedArray(); goBack() }
@@ -949,7 +983,7 @@ class CustomStudio : PadScreen() {
     }
 
     /** 파일 고르는 앱이 없는 기기에서도 꺼지지 않게 함 */
-    private fun pickFile(open: () -> kotlin.Unit) = try { open() } catch (_: android.content.ActivityNotFoundException) {
+    internal fun pickFile(open: () -> kotlin.Unit) = try { open() } catch (_: android.content.ActivityNotFoundException) {
         StaticStore.showShortMessage(this, "이 기기에는 파일을 고르는 앱이 없어요")
     }
 
@@ -962,7 +996,7 @@ class CustomStudio : PadScreen() {
     }
 
     /** 오래 걸리는 일을 뒤에서 하고 결과를 알려 줌 */
-    private fun busy(title: String, what: () -> String) {
+    internal fun busy(title: String, what: () -> String) {
         save()
         setHead(title)
         lifecycleScope.launch {
@@ -1047,7 +1081,7 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun share(f: File, title: String = "팩 보내기") {
+    internal fun share(f: File, title: String = "팩 보내기") {
         val uri = FileProvider.getUriForFile(this, "$packageName.provider", f)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/octet-stream")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_STREAM, uri), title))
