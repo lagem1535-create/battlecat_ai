@@ -16,10 +16,10 @@ for d,_,fs in os.walk(M+'java/com'):
         n=s.replace('/data/com.mandarin.bcu/','/data/%s/'%APP).replace('com.mandarin.bcu.provider',APP+'.provider')
         if n!=s: wr(p,n)
 sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
- ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />'),
+ ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".GachaScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.0.2"'),('versionCode 1\n','versionCode 3\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.2.0"'),('versionCode 1\n','versionCode 5\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -37,6 +37,11 @@ sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
 for v in ('values','values-ko-rKR'):
     p=M+'res/%s/strings.xml'%v; s=rd(p)
     s=s.replace('<string name="app_name">BCU</string>','<string name="app_name">냥시뮬 패드</string>'); wr(p,s)
+for d,_,fs in os.walk(M+'java/com'):
+    for f in fs:
+        p=d+'/'+f; x=rd(p); y=x.replace('getBoolean("Axis", true)','getBoolean("Axis", false)').replace('getBoolean("theme", false)','getBoolean("theme", true)')
+        if f=='Definer.kt': y=y.replace('putBoolean("theme", false)','putBoolean("theme", true)')
+        if x!=y: wr(p,y)
 # --- no log upload, no official-APK update prompt
 os.remove(J+'androidutil/io/drive/DriveUtil.kt')
 p=J+'MainActivity.kt'; s=rd(p)
@@ -53,75 +58,54 @@ s=re.sub(r'StaticStore\.upload = .*','StaticStore.upload = false',s)
 s=re.sub(r'ErrorLogWriter\(StaticStore\.getExternalLog\(this\), .*\)\)','ErrorLogWriter(StaticStore.getExternalLog(this), false))',s)
 s=s.rstrip(); assert s.endswith('}')
 s=s[:-1]+'''
-    private class MenuEntry(val title: Int, val sub: Int, val icon: Int, val color: Int, val target: Class<*>, val finish: Boolean = false)
-
-    /** 화면 너비에 맞춰 열 개수를 바꾸는 패드용 메뉴 */
     private fun buildPadMenu() {
-        val grid = findViewById<GridLayout>(R.id.maingrid)
-        val pad = PadPrefs(this)
-
-        val entries = listOf(
-            MenuEntry(R.string.pad_battle, R.string.pad_battle_sub, R.drawable.pad_battle, R.color.pad_orange, MapList::class.java),
-            MenuEntry(R.string.main_equip, R.string.pad_equip_sub, R.drawable.pad_lineup, R.color.pad_blue, LineUpScreen::class.java),
-            MenuEntry(R.string.main_unitinfo, R.string.pad_unit_sub, R.drawable.pad_cat, R.color.pad_green, AnimationViewer::class.java),
-            MenuEntry(R.string.main_enemy_info, R.string.pad_enemy_sub, R.drawable.pad_enemy, R.color.pad_red, EnemyList::class.java),
-            MenuEntry(R.string.main_packs, R.string.pad_pack_sub, R.drawable.pad_pack, R.color.pad_purple, PackManagement::class.java, true),
-            MenuEntry(R.string.pad_settings, R.string.pad_settings_sub, R.drawable.pad_gamepad, R.color.pad_teal, PadSettings::class.java),
-            MenuEntry(R.string.main_medal, R.string.pad_medal_sub, R.drawable.pad_medal, R.color.pad_orange, MedalList::class.java),
-            MenuEntry(R.string.main_bg, R.string.pad_bg_sub, R.drawable.pad_image, R.color.pad_blue, BackgroundList::class.java),
-            MenuEntry(R.string.main_castle, R.string.pad_castle_sub, R.drawable.pad_castle, R.color.pad_green, CastleList::class.java),
-            MenuEntry(R.string.main_music, R.string.pad_music_sub, R.drawable.pad_music, R.color.pad_red, MusicList::class.java),
-            MenuEntry(R.string.main_effect, R.string.pad_effect_sub, R.drawable.pad_effect, R.color.pad_purple, EffectList::class.java),
-            MenuEntry(R.string.main_asset, R.string.pad_asset_sub, R.drawable.pad_folder, R.color.pad_teal, AssetBrowser::class.java)
-        )
-
-        val widthPx = StaticStore.getScreenWidth(this, false)
-        val widthDp = widthPx / resources.displayMetrics.density
-        val col = if (pad.columns > 0) pad.columns else when {
-            widthDp >= 1100 -> 4
-            widthDp >= 700 -> 3
-            else -> 2
-        }
-        val gap = StaticStore.dptopx(8f, this)
-        val cell = (widthPx - StaticStore.dptopx(48f, this)) / col - gap * 2
-
-        grid.columnCount = col
-
-        entries.forEachIndexed { n, e ->
-            val v = LayoutInflater.from(this).inflate(R.layout.pad_menu_card, grid, false)
-
-            v.findViewById<TextView>(R.id.cardname).setText(e.title)
-            v.findViewById<TextView>(R.id.cardsub).setText(e.sub)
-            val img = v.findViewById<ImageView>(R.id.cardimg)
-            img.setImageDrawable(ContextCompat.getDrawable(this, e.icon))
-            img.backgroundTintList = ContextCompat.getColorStateList(this, e.color)
-
-            v.layoutParams = GridLayout.LayoutParams(GridLayout.spec(n / col), GridLayout.spec(n % col)).apply {
-                width = cell
-                height = StaticStore.dptopx(if (pad.bigCards) 148f else 112f, this@MainActivity)
-                setMargins(gap, gap, gap, gap)
-            }
-            v.setOnClickListener(object : SingleClick() {
+        fun go(id: Int, target: Class<*>, close: Boolean = false) =
+            findViewById<View>(id).setOnClickListener(object : SingleClick() {
                 override fun onSingleClick(v: View?) {
-                    startActivity(Intent(this@MainActivity, e.target))
-                    if (e.finish)
+                    startActivity(Intent(this@MainActivity, target))
+                    if (close)
                         finish()
                 }
             })
-            grid.addView(v)
-        }
 
-        findViewById<View>(R.id.mainconfig).setOnClickListener(object : SingleClick() {
-            override fun onSingleClick(v: View?) {
-                startActivity(Intent(this@MainActivity, ConfigScreen::class.java))
-                finish()
-            }
-        })
+        go(R.id.homebattle, MapList::class.java)
+        go(R.id.homelineup, LineUpScreen::class.java)
+        go(R.id.homestudio, CustomStudio::class.java)
+        go(R.id.homegacha, GachaScreen::class.java)
+        go(R.id.homedex, DexScreen::class.java)
+        go(R.id.titleoption, PadSettings::class.java)
+        val title = findViewById<View>(R.id.hometitle)
+        title.visibility = if (started) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.homemenu).visibility = if (started) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.titlestart).setOnClickListener {
+            started = true
+            findViewById<View>(R.id.homemenu).visibility = View.VISIBLE
+            title.animate().alpha(0f).setDuration(250).withEndAction { title.visibility = View.GONE }
+        }
+        go(R.id.homeunit, AnimationViewer::class.java)
+        go(R.id.homeenemy, EnemyList::class.java)
+        go(R.id.homepack, PackManagement::class.java, true)
+        go(R.id.homepad, PadSettings::class.java)
+        go(R.id.mainconfig, ConfigScreen::class.java, true)
+
+        val more = listOf(
+            R.string.main_medal to MedalList::class.java, R.string.main_bg to BackgroundList::class.java,
+            R.string.main_castle to CastleList::class.java, R.string.main_music to MusicList::class.java,
+            R.string.main_effect to EffectList::class.java, R.string.main_asset to AssetBrowser::class.java
+        )
+        findViewById<View>(R.id.homemore).setOnClickListener {
+            android.app.AlertDialog.Builder(this, PadPrefs.dialogTheme(this)).setTitle(R.string.pad_more)
+                .setItems(more.map { getString(it.first) }.toTypedArray()) { _, i -> startActivity(Intent(this, more[i].second)) }.show()
+        }
     }
 }
 '''
+s=s.replace('super.onCreate(savedInstanceState)','super.onCreate(savedInstanceState)\n        PadPrefs.white(this)',1)
+i=s.index('companion object {')+len('companion object {'); s=s[:i]+'\n        /** 시작 화면을 이미 지났는지. 앱을 켤 때마다 한 번만 보여줌 */\n        private var started = false\n'+s[i:]
 wr(p,s)
 p=J+'CheckUpdateScreen.kt'; s=rd(p)
+assert 'super.onCreate(savedInstanceState)' in s
+s=s.replace('super.onCreate(savedInstanceState)','super.onCreate(savedInstanceState)\n        PadPrefs.white(this)',1)
 i=s.index('    private fun checkApk('); j=s.index('    private fun progressSmoothly')
 s=s[:i]+'''    /** 이 앱은 공식 BCU APK로 갱신되지 않으므로 항상 새 버전 없음 */
     @Suppress("UNUSED_PARAMETER")
@@ -240,6 +224,83 @@ for v in os.listdir(M+'res'):
 for f,t in (('LineUpScreen','LineUpScreen'),('BattlePrepare','BattlePrepare')):
     q=J+f+'.kt'; x=rd(q); assert x.count('StaticStore.LUread = true')==1
     wr(q,x.replace('StaticStore.LUread = true','StaticStore.LUread = true\n                    '+('PadPrefs.ensureSavedLineup(this@BattlePrepare)' if t=='BattlePrepare' else 'if (PadPrefs.ensureSavedLineup(this@LineUpScreen)) {\n                        setIndex = 1\n                        lineupIndex = 0\n                    }')))
+# --- 적 배율: 엔진에 체력, 공격력 배율을 하나씩 더 곱함
+sub(M+'java/common/util/stage/EStage.java',
+ ('\tprivate StageBasis b;\n','\t/** 전투 준비 화면에서 정한 적 체력, 공격력 배율 */\n\t@common.io.assets.Admin.StaticPermitted\n\tpublic static float padHp = 1f, padAtk = 1f;\n\n\tprivate StageBasis b;\n'),
+ ('data.multiple) * mul * 0.01f;','data.multiple) * mul * 0.01f * padHp;'),
+ ('data.mult_atk) * mul * 0.01f;','data.mult_atk) * mul * 0.01f * padAtk;'),
+ ('float multi = data.multiple * mul * 0.01f;','float multi = data.multiple * mul * 0.01f * padHp;'),
+ ('float mulatk = data.mult_atk * mul * 0.01f;','float mulatk = data.mult_atk * mul * 0.01f * padAtk;'))
+sub(J+'BattlePrepare.kt',
+ ('                stname.text = MultiLangCont.get(stage) ?: stage.names.toString()\n','''                stname.text = MultiLangCont.get(stage) ?: stage.names.toString()
+                addScaleButton()
+'''),
+ ('                    override fun onSingleClick(v: View?) {\n                        val intent = Intent(this@BattlePrepare, BattleSimulation::class.java)\n','''                    override fun onSingleClick(v: View?) {
+                        common.util.stage.EStage.padHp = scaleHp / 100f
+                        common.util.stage.EStage.padAtk = scaleAtk / 100f
+                        val intent = Intent(this@BattlePrepare, BattleSimulation::class.java)
+'''),
+ ('    @SuppressLint("ClickableViewAccessibility", "SourceLockedOrientationActivity")\n    override fun onCreate(','''    private var scaleHp = 100
+    private var scaleAtk = 100
+
+    /** 위쪽 줄 오른쪽에 적 배율 버튼을 붙임 */
+    private fun addScaleButton() {
+        val bar = findViewById<View>(R.id.toolbar10)
+        val b = Button(this)
+        fun show() { b.text = "적 체력 $scaleHp%   공격력 $scaleAtk%" }
+        show()
+        b.isAllCaps = false
+        b.minHeight = 0
+        b.minimumHeight = 0
+        b.setTextColor(0xFF1B1B1B.toInt())
+        b.setBackgroundResource(R.drawable.pad_btn_yellow)
+        b.setPadding(StaticStore.dptopx(18f, this), 0, StaticStore.dptopx(18f, this), StaticStore.dptopx(6f, this))
+        b.elevation = bar.elevation + 1f
+        val lp = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0)
+        lp.topToTop = R.id.toolbar10
+        lp.bottomToBottom = R.id.toolbar10
+        lp.endToEnd = R.id.toolbar10
+        (bar.parent as ViewGroup).addView(b, lp)
+        b.setOnClickListener {
+            fun field(now: Int) = android.widget.EditText(this).apply {
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                setText(now.toString())
+                textSize = 24f
+                setTextColor(StaticStore.getAttributeColor(context, R.attr.TextPrimary))
+            }
+            fun label(s: String) = TextView(this).apply {
+                text = s
+                textSize = 16f
+                setTextColor(StaticStore.getAttributeColor(context, R.attr.TextPrimary))
+            }
+            val hp = field(scaleHp)
+            val atk = field(scaleAtk)
+            val pad = StaticStore.dptopx(24f, this)
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, pad / 2, pad, 0)
+                addView(label("적 체력 (%)"))
+                addView(hp)
+                addView(label("적 공격력 (%)"))
+                addView(atk)
+            }
+            android.app.AlertDialog.Builder(this, PadPrefs.dialogTheme(this)).setTitle("적 배율").setView(box)
+                .setPositiveButton("확인") { _, _ ->
+                    scaleHp = (hp.text.toString().toIntOrNull() ?: 100).coerceIn(1, 1000000)
+                    scaleAtk = (atk.text.toString().toIntOrNull() ?: 100).coerceIn(1, 1000000)
+                    show()
+                }
+                .setNeutralButton("100%로") { _, _ -> scaleHp = 100; scaleAtk = 100; show() }
+                .setNegativeButton("취소", null).show()
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility", "SourceLockedOrientationActivity")
+    override fun onCreate('''))
+# --- 팩 관리에는 파일로 가져온 팩만 보여줌 (직접 만든 팩은 커스텀 공방에서 관리)
+for q in (J+'PackManagement.kt',J+'androidutil/pack/adapters/PackManagementAdapter.kt'):
+    x=rd(q); assert 'in UserProfile.getUserPacks())' in x
+    wr(q,x.replace('in UserProfile.getUserPacks())','in UserProfile.getUserPacks().filter { it.source is common.pack.Source.ZipSource })'))
 # --- colours
 def colours(f,m):
     p=M+'res/values/'+f; s=rd(p)
@@ -248,7 +309,7 @@ def colours(f,m):
     if f=='colors.xml':
         s=s.replace('</resources>',''.join('    <color name="pad_%s">%s</color>\n'%x for x in [('orange','#F2742B'),('blue','#3B78E7'),('green','#2E9E6B'),('red','#DB4C4C'),('purple','#7C5CD6'),('teal','#16899A'),('cursor','#FF8A3D')])+'</resources>')
     wr(p,s)
-colours('colors.xml',dict(colorPrimary='#FFFFFF',colorPrimaryDark='#E6EAF2',colorAccent='#F2742B',stageSelect='#E9EDF5',unitinfButton='#FFFFFF',backgroundPrimary='#F3F5FA',ButtonPrimary='#FFFFFF',TextPrimary='#1F2637',TableBorder='#D5DBE7',UnitinfoName='#E3E8F2',iconPrimary='#4C5872',SelectionPrimary='#FFE3CF',HintPrimary='#586480'))
+colours('colors.xml',dict(colorPrimary='#FFFFFF',colorPrimaryDark='#E6EAF2',colorAccent='#F2742B',stageSelect='#E9EDF5',unitinfButton='#FFFFFF',backgroundPrimary='#F3F5FA',ButtonPrimary='#FFFFFF',TextPrimary='#1F2637',TableBorder='#D5DBE7',UnitinfoName='#3A4560',iconPrimary='#4C5872',SelectionPrimary='#FFE3CF',HintPrimary='#586480'))
 colours('colors_night.xml',dict(colorPrimaryN='#1B2130',colorPrimaryDarkN='#12161F',colorAccentN='#F2742B',stageSelectN='#2A3346',unitinfButtonN='#222A3B',backgroundPrimaryN='#12161F',ButtonPrimaryN='#222A3B',TextPrimaryN='#EEF1F7',TableBorderN='#2C3548',HintPrimaryN='#A3AEC4',SelectionPrimaryN='#4A3325',SemiBackgroundPrimaryN='#CC12161F'))
 # --- icons, layouts, strings
 IC={
@@ -265,14 +326,21 @@ IC={
 'effect':'M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z',
 'folder':'M3 6 H9 L11 8.5 H21 V19 H3 Z',
 'settings':'M4 7 H13 M17 7 H20 M4 17 H7 M11 17 H20 M15 5 A2 2 0 1 1 14.99 5 Z M9 15 A2 2 0 1 1 8.99 15 Z',
-'back':'M15 5 L8 12 L15 19'}
+'plus':'M12 5 V19 M5 12 H19','share':'M12 15 V4 M7.5 8 L12 3.5 L16.5 8 M5 12 V20 H19 V12','studio':'M4 20 L5 16 L16 5 L19 8 L8 19 Z M14 7 L17 10 M13 20 H20','more':'M5 11 A1 1 0 1 1 4.99 11 Z M12 11 A1 1 0 1 1 11.99 11 Z M19 11 A1 1 0 1 1 18.99 11 Z',
+'back':'M15 5 L8 12 L15 19',
+'dex':'M4 5 C8 3 10 4 12 6 C14 4 16 3 20 5 V19 C16 17 14 18 12 20 C10 18 8 17 4 19 Z M12 6 V20',
+'gacha':'M6 7 V3 L10 5 H14 L18 3 V7 M5 7 H19 V21 H5 Z M8 10 H16 V14 H8 Z M9 18 H15',
+'cut':'M8 8 L20 18 M8 16 L20 6 M6 4 A2.500 2.500 0 1 0 6.010 4 Z M6 15 A2.500 2.500 0 1 0 6.010 15 Z','erase':'M9 19 L3.5 13.5 L13 4 L20 11 L12 19 Z M8 9 L15 16 M9 19 H20','fill':'M11 3 L19 11 L11 19 L4 12 Z M4 12 H18 M21 15 C22.5 18 22 20 21 20 C20 20 19.500 18 21 15 Z',
+'pick':'M13 6 L18 11 M15 9 L6 18 L4 20 L5 16 L13 7 M15 8 L18 4 L20 6 L17 9','line':'M5 19 L19 5','box':'M4 5 H20 V19 H4 Z','mirror':'M12 3 V21 M9 7 L3 17 H9 Z M15 7 L21 17 H15 Z',
+'left':'M20 12 H5 M11 6 L5 12 L11 18','right':'M4 12 H19 M13 6 L19 12 L13 18','up':'M12 20 V5 M6 11 L12 5 L18 11','down':'M12 4 V19 M6 13 L12 19 L18 13',
+'trash':'M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7 M10 11 V16 M14 11 V16','minus':'M5 12 H19','wide':'M3 12 H21 M7 8 L3 12 L7 16 M17 8 L21 12 L17 16','tall':'M12 3 V21 M8 7 L12 3 L16 7 M8 17 L12 21 L16 17',
+'turnl':'M5 5 V10 H10 M5 10 A8 8 0 1 1 4.500 14','turnr':'M19 5 V10 H14 M19 10 A8 8 0 1 0 19.500 14','front':'M4 4 H15 V15 H4 Z M18 9 H20 V20 H9 V18','rear':'M9 9 H20 V20 H9 Z M6 15 H4 V4 H15 V6','play':'M7 4 L19 12 L7 20 Z'}
 for k,d in IC.items():
     if k in('settings','back'): col='?attr/TextPrimary'
     else: col='#FFFFFFFF'
     wr(M+'res/drawable/pad_%s.xml'%k,'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n    <path android:pathData="%s" android:strokeColor="%s" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />\n</vector>\n'%(d,col))
     if k not in('settings','back'):
         wr(os.path.dirname(os.path.abspath(__file__))+'/svg/%s.svg'%k,'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1F2637" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="%s"/></svg>\n'%d)
-wr(M+'res/drawable/pad_chip.xml','<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#FFFFFFFF"/><corners android:radius="16dp"/></shape>\n')
 NS='xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"'
 wr(M+'res/drawable/pad_card_bg.xml','''<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33F2742B">
     <item><selector>
@@ -281,22 +349,6 @@ wr(M+'res/drawable/pad_card_bg.xml','''<ripple xmlns:android="http://schemas.and
     </selector></item>
 </ripple>
 ''')
-wr(M+'res/layout/pad_menu_card.xml','''<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout %s
-    android:layout_width="wrap_content" android:layout_height="wrap_content"
-    android:background="@drawable/pad_card_bg" android:clickable="true" android:focusable="true"
-    android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="20dp">
-    <ImageView android:id="@+id/cardimg" android:layout_width="60dp" android:layout_height="60dp"
-        android:background="@drawable/pad_chip" android:contentDescription="@null" android:padding="13dp" />
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="16dp"
-        android:layout_weight="1" android:orientation="vertical">
-        <TextView android:id="@+id/cardname" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:maxLines="1" android:ellipsize="end" android:textColor="?attr/TextPrimary" android:textSize="20sp" android:textStyle="bold" />
-        <TextView android:id="@+id/cardsub" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp" android:maxLines="2" android:ellipsize="end" android:textColor="?attr/HintPrimary" android:textSize="14sp" />
-    </LinearLayout>
-</LinearLayout>
-'''%NS)
 HEAD='''    <LinearLayout android:id="@+id/padbar" android:layout_width="match_parent" android:layout_height="72dp"
         android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="%s">
 %s    </LinearLayout>
@@ -305,7 +357,7 @@ ib='''        <ImageButton android:id="@+id/%s" android:layout_width="56dp" andr
             android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/%s"
             android:scaleType="fitCenter" android:src="@drawable/%s" />
 '''
-tv='''        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+tv='''        <TextView android:id="@+id/padtitle" android:maxLines="1" android:ellipsize="end" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="@string/%s" android:textColor="?attr/TextPrimary" android:textSize="26sp" android:textStyle="bold" />
 '''
 def screen(bar,pad,body):
@@ -313,9 +365,66 @@ def screen(bar,pad,body):
 %s    </ScrollView>
 </LinearLayout>
 '''%body
-wr(M+'res/layout/activity_main.xml',screen(tv%'app_name'+ib%('mainconfig','pad_general','pad_settings'),'32dp','''        <androidx.gridlayout.widget.GridLayout android:id="@+id/maingrid" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginHorizontal="24dp" />
-'''))
+def face(fill,edge,down):
+    # 단색 면 + 아래쪽 두꺼운 테두리. 누르면 살짝 내려감
+    return '''<item%s><layer-list>
+            <item android:top="%s"><shape><solid android:color="#1B1B1B" /><corners android:radius="18dp" /></shape></item>
+            <item android:top="%s" android:bottom="%s" android:left="4dp" android:right="4dp"><shape><solid android:color="%s" /><corners android:radius="14dp" /></shape></item>
+            <item android:top="%s" android:bottom="%s" android:left="4dp" android:right="4dp"><shape><solid android:color="%s" /><corners android:radius="14dp" /></shape></item>
+        </layer-list></item>'''%((' android:state_pressed="true"','5dp','9dp','4dp',edge,'9dp','7dp',fill) if down else ('','0dp','4dp','4dp',edge,'4dp','11dp',fill))
+for n,f,e in (('yellow','#FFD43B','#E09A12'),('orange','#FF9438','#CF5F14'),('blue','#5CC4F5','#2488BD'),('white','#FFFFFF','#C9CED8'),('pink','#FF9DC2','#D6517F'),('green','#8EDB6A','#4C9A2E')):
+    wr(M+'res/drawable/pad_btn_%s.xml'%n,'<selector xmlns:android="http://schemas.android.com/apk/res/android">\n        '+face(f,e,True)+'\n        <item android:state_focused="true"><layer-list><item><shape><solid android:color="#FFFFFF" /><corners android:radius="18dp" /></shape></item><item android:top="5dp" android:bottom="5dp" android:left="5dp" android:right="5dp"><shape><solid android:color="%s" /><corners android:radius="13dp" /></shape></item></layer-list></item>\n        '%f+face(f,e,False)+'\n</selector>\n')
+def hb(i,txt,icon,col,big):
+    hh,mg,ic,ms,ts=('78dp','5dp','34dp','12dp','23sp') if big else ('64dp','5dp','24dp','8dp','16sp')
+    im='' if icon is None else '<ImageView android:layout_width="%s" android:layout_height="%s" android:src="@drawable/%s" android:tint="#1B1B1B" android:contentDescription="@null" />'%(ic,ic,icon)
+    return """            <LinearLayout android:id="@+id/%s" android:layout_width="0dp" android:layout_height="%s" android:layout_weight="1" android:layout_margin="%s"
+                android:background="@drawable/pad_btn_%s" android:clickable="true" android:focusable="true" android:gravity="center"
+                android:orientation="horizontal" android:paddingBottom="7dp" android:contentDescription="@string/%s">
+                %s
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="%s" android:maxLines="1"
+                    android:text="@string/%s" android:textColor="#1B1B1B" android:textSize="%s" android:textStyle="bold" />
+            </LinearLayout>
+"""%(i,hh,mg,col,txt,im,ms if icon else '0dp',txt,ts)
+def rowx(x): return '        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">\n'+x+'        </LinearLayout>\n'
+B=[hb('homebattle','pad_battle','pad_battle','yellow',True),hb('homelineup','main_equip','pad_lineup','blue',True),hb('homestudio','pad_studio','pad_studio','orange',True),hb('homegacha','pad_gacha','pad_gacha','pink',True),hb('homedex','pad_dex','pad_dex','green',True)]
+S=[hb('homeunit','main_unitinfo','pad_cat','white',False),hb('homeenemy','main_enemy_info','pad_enemy','white',False),hb('homepack','main_packs','pad_pack','white',False),hb('homepad','pad_settings','pad_gamepad','white',False),hb('homemore','pad_more','pad_more','white',False)]
+big=lambda x:x.replace('android:textSize="23sp"','android:textSize="30sp"')
+T=rowx(big(hb('titlestart','pad_start',None,'yellow',True)))+rowx(big(hb('titleoption','pad_option',None,'yellow',True)))
+def home(menu): return """<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent">
+  <FrameLayout android:id="@+id/homemenu" android:layout_width="match_parent" android:layout_height="match_parent">
+    <com.mandarin.bcu.PadHome android:id="@+id/homescene" android:layout_width="match_parent" android:layout_height="match_parent" />
+%s
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="28dp" android:paddingEnd="20dp" android:paddingTop="12dp">
+        <com.mandarin.bcu.OutlineText android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:padding="6dp"
+            android:text="@string/app_name" android:textColor="#FFD43B" android:textSize="36sp" android:textStyle="bold" />
+        <ImageButton android:id="@+id/mainconfig" android:layout_width="64dp" android:layout_height="64dp" android:background="@drawable/pad_btn_white"
+            android:contentDescription="@string/pad_general" android:paddingHorizontal="16dp" android:paddingTop="12dp" android:paddingBottom="18dp"
+            android:scaleType="fitCenter" android:src="@drawable/pad_settings" android:tint="#1B1B1B" />
+    </LinearLayout>
+  </FrameLayout>
+  <FrameLayout android:id="@+id/hometitle" android:layout_width="match_parent" android:layout_height="match_parent" android:clickable="true">
+    <com.mandarin.bcu.PadTitle android:layout_width="match_parent" android:layout_height="match_parent" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_horizontal">
+      <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="53" />
+      <LinearLayout android:layout_width="400dp" android:layout_height="wrap_content" android:orientation="vertical">
+%s      </LinearLayout>
+      <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="26" />
+    </LinearLayout>
+  </FrameLayout>
+</FrameLayout>
+"""%(NS,menu,T)
+BOT="""    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical"
+        android:paddingHorizontal="22dp" android:paddingBottom="14dp">
+%s    </LinearLayout>
+"""
+wr(M+'res/layout/activity_main.xml',home("""    <ScrollView android:layout_width="384dp" android:layout_height="match_parent" android:layout_marginTop="80dp" android:layout_marginBottom="92dp" android:layout_marginStart="22dp" android:fillViewport="true" android:scrollbars="none">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="vertical">
+%s      </LinearLayout>
+    </ScrollView>
+"""%''.join(rowx(b) for b in B)+BOT%rowx(''.join(S))))
+wr(M+'res/layout-port/activity_main.xml',home(BOT%(rowx(B[0])+rowx(B[1]+B[2])+rowx(B[3]+B[4])+rowx(''.join(S[:3]))+rowx(''.join(S[3:])))))
 wr(M+'res/layout/activity_pad_settings.xml',screen(ib%('padback','pad_back','pad_back')+tv%'pad_settings','16dp','''        <LinearLayout android:id="@+id/padlist" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:paddingHorizontal="24dp" />
 '''))
@@ -331,7 +440,7 @@ s=s.replace('</resources>','''    <style name="PadButton" parent="Widget.AppComp
     </style>
 </resources>''')
 wr(p,s)
-ST=dict(pad_battle='전투 시작',pad_battle_sub='스테이지를 골라 전투해요',pad_equip_sub='고양이 편성과 레벨을 정해요',pad_unit_sub='고양이 능력치와 움직임',pad_enemy_sub='적 능력치와 움직임',pad_pack_sub='커스텀 적과 스테이지 팩',
+ST=dict(pad_start='게임 스타트',pad_option='옵션',pad_gacha='뽑기',pad_dex='내 도감',pad_studio='커스텀 공방',pad_more='더보기',pad_battle='전투 시작',pad_battle_sub='스테이지를 골라 전투해요',pad_equip_sub='고양이 편성과 레벨을 정해요',pad_unit_sub='고양이 능력치와 움직임',pad_enemy_sub='적 능력치와 움직임',pad_pack_sub='커스텀 적과 스테이지 팩',
 pad_settings='패드 설정',pad_settings_sub='게임패드 버튼, 화면, 전투 속도',pad_medal_sub='메달 조건 보기',pad_bg_sub='전투 배경 보기',pad_castle_sub='성 그림 보기',pad_music_sub='배경 음악 듣기',pad_effect_sub='공격 효과 보기',pad_asset_sub='게임 자료 파일 보기',pad_general='일반 설정',pad_back='뒤로')
 x=''.join('    <string name="%s">%s</string>\n'%kv for kv in ST.items())
 wr(M+'res/values/pad_strings.xml','<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">\n'+x+'</resources>\n')

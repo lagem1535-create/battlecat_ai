@@ -17,8 +17,8 @@ class PadPrefs(context: Context) {
 
     val sp = context.getSharedPreferences("pad_settings", Context.MODE_PRIVATE)
 
-    val columns get() = sp.getInt("columns", 0)
-    val bigCards get() = sp.getBoolean("bigCards", true)
+    val homeCats get() = sp.getBoolean("homeCats", true)
+    val homeBg get() = sp.getInt("homeBg", 0)
     val buttonDp get() = sp.getInt("buttonDp", 64)
     val startSpeed get() = sp.getInt("startSpeed", 0)
     val gamepad get() = sp.getBoolean("gamepad", true)
@@ -41,6 +41,19 @@ class PadPrefs(context: Context) {
     }
 
     companion object {
+        /** 처음 한 번 밝은 화면으로 바꾸고 개발용 공격 범위 선을 끔. 어두운 화면은 패드 설정에서 다시 켤 수 있음 */
+        fun white(c: Context) {
+            val sp = c.getSharedPreferences("pad_settings", Context.MODE_PRIVATE)
+            if (sp.getBoolean("whiteFirst", false)) return
+            sp.edit().putBoolean("whiteFirst", true).commit()
+            c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE).edit().putBoolean("theme", true).putBoolean("Axis", false).commit()
+        }
+
+        fun light(c: Context) = c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE).getBoolean("theme", true)
+
+        /** 화면 테마(밝게/어둡게)에 맞는 창 */
+        fun dialogTheme(c: Context) = if (light(c)) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert else android.R.style.Theme_DeviceDefault_Dialog_Alert
+
         fun ensureSavedLineup(c: Context): Boolean {
             if (common.battle.BasisSet.list().size > 1) return false
             common.battle.BasisSet().name = "내 편성"
