@@ -4,7 +4,8 @@ Battle Cats Ultimate(BCU) 안드로이드판을 패드에서 쓰기 쉽게 고�
 BCU 코드와 게임 자료는 여기에 넣지 않아요. 빌드할 때 [공식 저장소](https://github.com/battlecatsultimate)에서 정해진 버전을 받아 수정만 적용해요.
 
 ## 바뀐 점
-- 큰 제목과 버튼이 있는 시작 화면, 편성한 고양이가 걸어 다니는 메뉴 화면, 하얀 화면이 기본(어두운 화면은 패드 설정)
+- 픽셀 디자인: 시작 화면과 메뉴는 기기에 있는 냥시뮬 자료(배경, 성, 캐릭터)를 앱이 직접 픽셀 그림으로 바꿔 보여 줌 (`tools/kotlin/PixelArt.java`)
+- 픽셀 글꼴, 아이콘, 버튼, 창. 하얀 화면이 기본(어두운 화면은 패드 설정)
 - 커스텀 공방: 적, 아군, 스테이지, 배율을 앱에서 만들고 고치기, 난이도만 고르는 빠른 스테이지, 팩 내보내기
 - 몸과 동작 편집: 냥시뮬에 있는 모든 적과 아군의 부위를 동작까지 함께 가져와 붙이기, 동작을 프레임마다 기록하고 고치기 (`tools/engine/PadMotion.java`)
 - 부위 떼어내기, 붙일 곳 바꾸기, 숫자로 정하기, 픽셀 그림판, 되돌리기
@@ -24,6 +25,11 @@ BCU 코드와 게임 자료는 여기에 넣지 않아요. 빌드할 때 [공식
 ### 서명 키
 Actions 비밀 값 `NYANG_KEYSTORE_BASE64`와 `NYANG_KEYSTORE_PASS`가 있으면 그 키로 서명해요.
 없으면 매번 다른 임시 키를 써서, 새 버전을 설치하기 전에 앱을 지워야 해요.
+
+## 함께 쓴 자료
+- 글꼴 [갈무리](https://github.com/quiple/galmuri) (OFL 1.1, `tools/font/LICENSE.txt`)
+- 아이콘 [pixelarticons](https://github.com/halfmage/pixelarticons) (MIT, `tools/svg/LICENSE.txt`)
+- 제목 그림은 `tools/art/make_title.py`로 새로 그림. 글자 모양은 Jua (OFL 1.1, `tools/art/LICENSE-Jua.txt`)
 
 ## 알림
 비공식 팬 프로젝트예요. The Battle Cats의 캐릭터와 자료는 PONOS Corporation의 것이고, BCU는 BCU 개발팀이 만들었어요.

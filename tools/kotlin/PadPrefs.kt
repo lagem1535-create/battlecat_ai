@@ -52,7 +52,7 @@ class PadPrefs(context: Context) {
         fun light(c: Context) = c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE).getBoolean("theme", true)
 
         /** 화면 테마(밝게/어둡게)에 맞는 창 */
-        fun dialogTheme(c: Context) = if (light(c)) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert else android.R.style.Theme_DeviceDefault_Dialog_Alert
+        fun dialogTheme(c: Context) = if (light(c)) R.style.PadDialog else R.style.PadDialogN
 
         fun ensureSavedLineup(c: Context): Boolean {
             if (common.battle.BasisSet.list().size > 1) return false

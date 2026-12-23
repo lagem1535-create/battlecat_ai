@@ -19,7 +19,7 @@ sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
  ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.3.0"'),('versionCode 1\n','versionCode 6\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.4.0"'),('versionCode 1\n','versionCode 7\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -308,46 +308,50 @@ def colours(f,m):
     if f=='colors.xml':
         s=s.replace('</resources>',''.join('    <color name="pad_%s">%s</color>\n'%x for x in [('orange','#F2742B'),('blue','#3B78E7'),('green','#2E9E6B'),('red','#DB4C4C'),('purple','#7C5CD6'),('teal','#16899A'),('cursor','#FF8A3D')])+'</resources>')
     wr(p,s)
-colours('colors.xml',dict(colorPrimary='#FFFFFF',colorPrimaryDark='#E6EAF2',colorAccent='#F2742B',stageSelect='#E9EDF5',unitinfButton='#FFFFFF',backgroundPrimary='#F3F5FA',ButtonPrimary='#FFFFFF',TextPrimary='#1F2637',TableBorder='#D5DBE7',UnitinfoName='#3A4560',iconPrimary='#4C5872',SelectionPrimary='#FFE3CF',HintPrimary='#586480'))
+colours('colors.xml',dict(colorPrimary='#FFD43B',colorPrimaryDark='#E09A12',colorAccent='#F2742B',stageSelect='#E9EDF5',unitinfButton='#FFFFFF',backgroundPrimary='#F3F5FA',ButtonPrimary='#FFFFFF',TextPrimary='#1B1418',TableBorder='#C9CED8',UnitinfoName='#1B1418',iconPrimary='#4C5872',SelectionPrimary='#FFE3CF',HintPrimary='#586480'))
 colours('colors_night.xml',dict(colorPrimaryN='#1B2130',colorPrimaryDarkN='#12161F',colorAccentN='#F2742B',stageSelectN='#2A3346',unitinfButtonN='#222A3B',backgroundPrimaryN='#12161F',ButtonPrimaryN='#222A3B',TextPrimaryN='#EEF1F7',TableBorderN='#2C3548',HintPrimaryN='#A3AEC4',SelectionPrimaryN='#4A3325',SemiBackgroundPrimaryN='#CC12161F'))
-# --- icons, layouts, strings
-IC={
-'battle':'M5 3 L15 13 M19 3 L9 13 M4 14 L10 20 M20 14 L14 20 M7 17 L3 21 M17 17 L21 21',
-'lineup':'M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z',
-'cat':'M4 4 L8.5 7 H15.5 L20 4 V13 A8 7 0 0 1 4 13 Z M9 12 V13 M15 12 V13 M10.5 16 H13.5',
-'enemy':'M12 3 A8 8 0 0 0 4 11 V20 L8 17.5 L12 20 L16 17.5 L20 20 V11 A8 8 0 0 0 12 3 Z M8 9 L10.5 11 M16 9 L13.5 11',
-'pack':'M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z M4 7.5 L12 12 L20 7.5 M12 12 V21',
-'gamepad':'M7 7 H17 A5 5 0 0 1 22 12 V15 A3 3 0 0 1 17 17 L15 15 H9 L7 17 A3 3 0 0 1 2 15 V12 A5 5 0 0 1 7 7 Z M7 10 V13 M5.5 11.5 H8.5 M15 12.5 V12.6 M17.5 10.5 V10.6',
-'medal':'M8 3 L10 9 M16 3 L14 9 M12 9 A6 6 0 1 1 11.99 9 Z M12 12.5 V17.5',
-'image':'M4 5 H20 V19 H4 Z M4 16 L9 11 L13 15 L15.5 12.5 L20 17 M15.5 8.5 V8.6',
-'castle':'M4 21 V6 H7 V9 H10.5 V6 H13.5 V9 H17 V6 H20 V21 Z M10 21 V16 A2 2 0 0 1 14 16 V21',
-'music':'M9 18 V5 L19 3 V16 M9 18 A3 3 0 1 1 8.99 17 M19 16 A3 3 0 1 1 18.99 15',
-'effect':'M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z',
-'folder':'M3 6 H9 L11 8.5 H21 V19 H3 Z',
-'settings':'M4 7 H13 M17 7 H20 M4 17 H7 M11 17 H20 M15 5 A2 2 0 1 1 14.99 5 Z M9 15 A2 2 0 1 1 8.99 15 Z',
-'plus':'M12 5 V19 M5 12 H19','share':'M12 15 V4 M7.5 8 L12 3.5 L16.5 8 M5 12 V20 H19 V12','studio':'M4 20 L5 16 L16 5 L19 8 L8 19 Z M14 7 L17 10 M13 20 H20','more':'M5 11 A1 1 0 1 1 4.99 11 Z M12 11 A1 1 0 1 1 11.99 11 Z M19 11 A1 1 0 1 1 18.99 11 Z',
-'back':'M15 5 L8 12 L15 19',
-'dex':'M4 5 C8 3 10 4 12 6 C14 4 16 3 20 5 V19 C16 17 14 18 12 20 C10 18 8 17 4 19 Z M12 6 V20',
-'cut':'M8 8 L20 18 M8 16 L20 6 M6 4 A2.500 2.500 0 1 0 6.010 4 Z M6 15 A2.500 2.500 0 1 0 6.010 15 Z','erase':'M9 19 L3.5 13.5 L13 4 L20 11 L12 19 Z M8 9 L15 16 M9 19 H20','fill':'M11 3 L19 11 L11 19 L4 12 Z M4 12 H18 M21 15 C22.5 18 22 20 21 20 C20 20 19.500 18 21 15 Z',
-'pick':'M13 6 L18 11 M15 9 L6 18 L4 20 L5 16 L13 7 M15 8 L18 4 L20 6 L17 9','line':'M5 19 L19 5','box':'M4 5 H20 V19 H4 Z','mirror':'M12 3 V21 M9 7 L3 17 H9 Z M15 7 L21 17 H15 Z',
-'left':'M20 12 H5 M11 6 L5 12 L11 18','right':'M4 12 H19 M13 6 L19 12 L13 18','up':'M12 20 V5 M6 11 L12 5 L18 11','down':'M12 4 V19 M6 13 L12 19 L18 13',
-'trash':'M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7 M10 11 V16 M14 11 V16','minus':'M5 12 H19','wide':'M3 12 H21 M7 8 L3 12 L7 16 M17 8 L21 12 L17 16','tall':'M12 3 V21 M8 7 L12 3 L16 7 M8 17 L12 21 L16 17',
-'turnl':'M5 5 V10 H10 M5 10 A8 8 0 1 1 4.500 14','turnr':'M19 5 V10 H14 M19 10 A8 8 0 1 0 19.500 14','front':'M4 4 H15 V15 H4 Z M18 9 H20 V20 H9 V18','rear':'M9 9 H20 V20 H9 Z M6 15 H4 V4 H15 V6','pause':'M8 5 V19 M16 5 V19','rec':'M12 5 A7 7 0 1 0 12.010 5 Z M12 10 A2 2 0 1 0 12.010 10 Z','bring':'M12 3 V14 M7 9.500 L12 14.500 L17 9.500 M4 15 V20 H20 V15','joint':'M7 7 A3 3 0 1 0 7.010 7 Z M17 11 A3 3 0 1 0 17.010 11 Z M9.500 11 L14.500 13','number':'M9 4 L7 20 M17 4 L15 20 M4 9 H20 M4 15 H20','play':'M7 4 L19 12 L7 20 Z'}
-for k,d in IC.items():
-    if k in('settings','back'): col='?attr/TextPrimary'
-    else: col='#FFFFFFFF'
-    wr(M+'res/drawable/pad_%s.xml'%k,'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n    <path android:pathData="%s" android:strokeColor="%s" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />\n</vector>\n'%(d,col))
-    if k not in('settings','back'):
-        wr(os.path.dirname(os.path.abspath(__file__))+'/svg/%s.svg'%k,'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#1F2637" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="%s"/></svg>\n'%d)
+# --- icons, layouts, strings. 아이콘은 tools/svg의 픽셀 아이콘 (pixelarticons, MIT)
+HERE=os.path.dirname(os.path.abspath(__file__))+'/'
+import shutil
+for f in sorted(os.listdir(HERE+'svg')):
+    if not f.endswith('.svg'): continue
+    k=f[:-4]; d=re.search(r'\sd="([^"]+)"',rd(HERE+'svg/'+f)).group(1)
+    wr(M+'res/drawable/pad_%s.xml'%k,'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n    <path android:pathData="%s" android:fillColor="%s" />\n</vector>\n'%(d,'?attr/TextPrimary' if k in('settings',) else '#FF1B1418'))
+def cp(a,b):
+    os.makedirs(os.path.dirname(b),exist_ok=True); shutil.copy(HERE+a,b)
+cp('art/title.png',M+'res/drawable-nodpi/pad_title.png'); cp('font/galmuri11.ttf',M+'res/font/galmuri11.ttf'); cp('font/galmuri11_bold.ttf',M+'res/font/galmuri11_bold.ttf')
+cp('art/icon.png',M+'res/drawable-nodpi/pad_icon_img.png'); cp('art/icon_bg.png',M+'res/drawable-nodpi/pad_icon_bg_img.png')
+A='xmlns:android="http://schemas.android.com/apk/res/android"'
+for k,n in (('pad_icon','pad_icon_img'),('pad_icon_bg','pad_icon_bg_img')): wr(M+'res/drawable/%s.xml'%k,'<bitmap %s android:src="@drawable/%s" android:filter="false" android:antialias="false" android:gravity="fill" />\n'%(A,n))
+for n in ('ic_launcher','ic_launcher_round'): wr(M+'res/mipmap-anydpi-v26/%s.xml'%n,'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon %s>\n    <background android:drawable="@drawable/pad_icon_bg" />\n    <foreground android:drawable="@drawable/pad_icon" />\n</adaptive-icon>\n'%A)
+# 픽셀 상자: 모서리가 계단 모양인 단색 판
+U=3
+def step(col,l,t,r,b):
+    # 가운데로 갈수록 넓어지는 네모 셋을 겹쳐 계단 모서리를 만듦
+    return ''.join('<item android:left="%ddp" android:top="%ddp" android:right="%ddp" android:bottom="%ddp"><shape><solid android:color="%s" /></shape></item>'%(l+x*U,t+y*U,r+x*U,b+y*U,col) for x,y in ((0,2),(1,1),(2,0)))
+def bar(col,l,r,y,top,h=U):
+    return '<item android:left="%ddp" android:right="%ddp" android:%s="%ddp" android:height="%ddp" android:gravity="%s|fill_horizontal"><shape><solid android:color="%s" /></shape></item>'%(l,r,'top' if top else 'bottom',y,h,'top' if top else 'bottom',col)
+INK='#1B1418'
+def pbox(fill,hi,lo,line=INK,down=False,lip=2):
+    o=U if down else 0
+    x=step(line,0,o,0,0)+step(lo,U,U+o,U,U)+step(fill,U,U+o,U,U if down else U*(1+lip))
+    return '<layer-list %s>'+x+bar(hi,U*3,U*3,U+o,True)+'</layer-list>'
+def inner(x): return x.replace('<layer-list %s>','<layer-list>')
 NS='xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"'
-wr(M+'res/drawable/pad_card_bg.xml','''<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33F2742B">
-    <item><selector>
-        <item android:state_focused="true"><shape><solid android:color="?attr/ButtonPrimary" /><stroke android:width="3dp" android:color="@color/pad_orange" /><corners android:radius="20dp" /></shape></item>
-        <item><shape><solid android:color="?attr/ButtonPrimary" /><stroke android:width="1.5dp" android:color="?attr/TableBorder" /><corners android:radius="20dp" /></shape></item>
-    </selector></item>
-</ripple>
-''')
-HEAD='''    <LinearLayout android:id="@+id/padbar" android:layout_width="match_parent" android:layout_height="72dp"
+wr(M+'res/drawable/pad_card_bg.xml','<selector %s><item android:state_pressed="true">%s</item><item android:state_focused="true">%s</item><item>%s</item></selector>\n'%(A,inner(pbox('?attr/SelectionPrimary','?attr/ButtonPrimary','?attr/TableBorder',down=True)),inner(pbox('?attr/ButtonPrimary','?attr/ButtonPrimary','@color/pad_orange','@color/pad_orange',lip=1)),inner(pbox('?attr/ButtonPrimary','?attr/ButtonPrimary','?attr/TableBorder',lip=1))))
+wr(M+'res/drawable/pad_panel.xml',pbox('?attr/ButtonPrimary','?attr/ButtonPrimary','?attr/TableBorder',lip=1)%A+'\n')
+wr(M+'res/drawable/pad_head.xml','<layer-list %s><item><shape><solid android:color="%s" /></shape></item><item android:bottom="4dp"><shape><solid android:color="#E09A12" /></shape></item><item android:bottom="9dp"><shape><solid android:color="#FFD43B" /></shape></item>%s</layer-list>\n'%(A,INK,bar('#FFF1A8',0,0,0,True,4)))
+for n,f in (('PadDialog','#FFFFFF'),('PadDialogN','#222A3B')): wr(M+'res/drawable/%s.xml'%('pad_dialog' if n=='PadDialog' else 'pad_dialog_n'),'<inset %s android:inset="16dp">%s</inset>\n'%(A,inner(pbox(f,f,'#C9CED8' if n=='PadDialog' else '#12161F'))))
+# 바탕의 옅은 바둑판 무늬
+from struct import pack as sp; import zlib
+def png(w,h,rows):
+    raw=b''.join(b'\0'+r for r in rows); ch=lambda t,d: sp('>I',len(d))+t+d+sp('>I',zlib.crc32(t+d))
+    return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',sp('>IIBBBBB',w,h,8,6,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b'')
+c1,c0=bytes((70,90,140,16)),bytes(4)
+os.makedirs(M+'res/drawable-nodpi',exist_ok=True)
+open(M+'res/drawable-nodpi/pad_tile_img.png','wb').write(png(32,32,[(c1*16+c0*16) if y<16 else (c0*16+c1*16) for y in range(32)]))
+wr(M+'res/drawable/pad_bg.xml','<layer-list %s><item><shape><solid android:color="?attr/backgroundPrimary" /></shape></item><item><bitmap android:src="@drawable/pad_tile_img" android:tileMode="repeat" android:filter="false" /></item></layer-list>\n'%A)
+HEAD='''    <LinearLayout android:id="@+id/padbar" android:layout_width="match_parent" android:layout_height="76dp" android:background="@drawable/pad_head" android:paddingBottom="7dp"
         android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="%s">
 %s    </LinearLayout>
 '''
@@ -355,38 +359,31 @@ ib='''        <ImageButton android:id="@+id/%s" android:layout_width="56dp" andr
             android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/%s"
             android:scaleType="fitCenter" android:src="@drawable/%s" />
 '''
-tv='''        <TextView android:id="@+id/padtitle" android:maxLines="1" android:ellipsize="end" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:text="@string/%s" android:textColor="?attr/TextPrimary" android:textSize="26sp" android:textStyle="bold" />
+tv='''        <com.mandarin.bcu.PixelText android:id="@+id/padtitle" android:maxLines="1" android:ellipsize="end" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="@string/%s" android:textColor="#1B1418" android:textSize="26sp" />
 '''
 def screen(bar,pad,body):
-    return '<?xml version="1.0" encoding="utf-8"?>\n<LinearLayout %s\n    android:layout_width="match_parent" android:layout_height="match_parent"\n    android:background="?attr/backgroundPrimary" android:fitsSystemWindows="true" android:orientation="vertical">\n'%NS+HEAD%(pad,bar)+'''    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="24dp">
+    return '<?xml version="1.0" encoding="utf-8"?>\n<LinearLayout %s\n    android:layout_width="match_parent" android:layout_height="match_parent"\n    android:background="@drawable/pad_bg" android:fitsSystemWindows="true" android:orientation="vertical">\n'%NS+HEAD%(pad,bar)+'''    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:paddingBottom="24dp">
 %s    </ScrollView>
 </LinearLayout>
 '''%body
-def face(fill,edge,down):
-    # 단색 면 + 아래쪽 두꺼운 테두리. 누르면 살짝 내려감
-    return '''<item%s><layer-list>
-            <item android:top="%s"><shape><solid android:color="#1B1B1B" /><corners android:radius="18dp" /></shape></item>
-            <item android:top="%s" android:bottom="%s" android:left="4dp" android:right="4dp"><shape><solid android:color="%s" /><corners android:radius="14dp" /></shape></item>
-            <item android:top="%s" android:bottom="%s" android:left="4dp" android:right="4dp"><shape><solid android:color="%s" /><corners android:radius="14dp" /></shape></item>
-        </layer-list></item>'''%((' android:state_pressed="true"','5dp','9dp','4dp',edge,'9dp','7dp',fill) if down else ('','0dp','4dp','4dp',edge,'4dp','11dp',fill))
-for n,f,e in (('yellow','#FFD43B','#E09A12'),('orange','#FF9438','#CF5F14'),('blue','#5CC4F5','#2488BD'),('white','#FFFFFF','#C9CED8'),('pink','#FF9DC2','#D6517F'),('green','#8EDB6A','#4C9A2E')):
-    wr(M+'res/drawable/pad_btn_%s.xml'%n,'<selector xmlns:android="http://schemas.android.com/apk/res/android">\n        '+face(f,e,True)+'\n        <item android:state_focused="true"><layer-list><item><shape><solid android:color="#FFFFFF" /><corners android:radius="18dp" /></shape></item><item android:top="5dp" android:bottom="5dp" android:left="5dp" android:right="5dp"><shape><solid android:color="%s" /><corners android:radius="13dp" /></shape></item></layer-list></item>\n        '%f+face(f,e,False)+'\n</selector>\n')
+for n,f,hi,lo in (('yellow','#FFD43B','#FFF1A8','#E09A12'),('orange','#FF9438','#FFC58A','#CF5F14'),('blue','#5CC4F5','#B8E9FF','#2488BD'),('white','#FFFFFF','#FFFFFF','#C9CED8'),('green','#8EDB6A','#CFF5B4','#4C9A2E')):
+    wr(M+'res/drawable/pad_btn_%s.xml'%n,'<selector %s><item android:state_pressed="true">%s</item><item android:state_focused="true">%s</item><item>%s</item></selector>\n'%(A,inner(pbox(f,f,lo,down=True,lip=0)),inner(pbox(f,'#FFFFFF',lo,'#FFFFFF')),inner(pbox(f,hi,lo))))
 def hb(i,txt,icon,col,big):
-    hh,mg,ic,ms,ts=('78dp','5dp','34dp','12dp','23sp') if big else ('64dp','5dp','24dp','8dp','16sp')
+    hh,mg,ic,ms,ts=('82dp','5dp','40dp','14dp','28sp') if big else ('64dp','5dp','28dp','8dp','17sp')
     im='' if icon is None else '<ImageView android:layout_width="%s" android:layout_height="%s" android:src="@drawable/%s" android:tint="#1B1B1B" android:contentDescription="@null" />'%(ic,ic,icon)
     return """            <LinearLayout android:id="@+id/%s" android:layout_width="0dp" android:layout_height="%s" android:layout_weight="1" android:layout_margin="%s"
                 android:background="@drawable/pad_btn_%s" android:clickable="true" android:focusable="true" android:gravity="center"
                 android:orientation="horizontal" android:paddingBottom="7dp" android:contentDescription="@string/%s">
                 %s
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="%s" android:maxLines="1"
-                    android:text="@string/%s" android:textColor="#1B1B1B" android:textSize="%s" android:textStyle="bold" />
+                <com.mandarin.bcu.PixelText android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="%s" android:maxLines="1"
+                    android:text="@string/%s" android:textColor="#1B1418" android:textSize="%s" />
             </LinearLayout>
 """%(i,hh,mg,col,txt,im,ms if icon else '0dp',txt,ts)
 def rowx(x): return '        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">\n'+x+'        </LinearLayout>\n'
 B=[hb('homebattle','pad_battle','pad_battle','yellow',True),hb('homelineup','main_equip','pad_lineup','blue',True),hb('homestudio','pad_studio','pad_studio','orange',True),hb('homedex','pad_dex','pad_dex','green',True)]
 S=[hb('homeunit','main_unitinfo','pad_cat','white',False),hb('homeenemy','main_enemy_info','pad_enemy','white',False),hb('homepack','main_packs','pad_pack','white',False),hb('homepad','pad_settings','pad_gamepad','white',False),hb('homemore','pad_more','pad_more','white',False)]
-big=lambda x:x.replace('android:textSize="23sp"','android:textSize="30sp"')
+big=lambda x:x.replace('android:textSize="28sp"','android:textSize="32sp"')
 T=rowx(big(hb('titlestart','pad_start',None,'yellow',True)))+rowx(big(hb('titleoption','pad_option',None,'yellow',True)))
 def home(menu): return """<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout %s android:layout_width="match_parent" android:layout_height="match_parent">
@@ -395,8 +392,7 @@ def home(menu): return """<?xml version="1.0" encoding="utf-8"?>
 %s
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal"
         android:paddingStart="28dp" android:paddingEnd="20dp" android:paddingTop="12dp">
-        <com.mandarin.bcu.OutlineText android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:padding="6dp"
-            android:text="@string/app_name" android:textColor="#FFD43B" android:textSize="36sp" android:textStyle="bold" />
+        <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
         <ImageButton android:id="@+id/mainconfig" android:layout_width="64dp" android:layout_height="64dp" android:background="@drawable/pad_btn_white"
             android:contentDescription="@string/pad_general" android:paddingHorizontal="16dp" android:paddingTop="12dp" android:paddingBottom="18dp"
             android:scaleType="fitCenter" android:src="@drawable/pad_settings" android:tint="#1B1B1B" />
@@ -417,7 +413,7 @@ BOT="""    <LinearLayout android:layout_width="match_parent" android:layout_heig
         android:paddingHorizontal="22dp" android:paddingBottom="14dp">
 %s    </LinearLayout>
 """
-wr(M+'res/layout/activity_main.xml',home("""    <ScrollView android:layout_width="384dp" android:layout_height="match_parent" android:layout_marginTop="80dp" android:layout_marginBottom="92dp" android:layout_marginStart="22dp" android:fillViewport="true" android:scrollbars="none">
+wr(M+'res/layout/activity_main.xml',home("""    <ScrollView android:layout_width="384dp" android:layout_height="match_parent" android:layout_marginTop="16dp" android:layout_marginBottom="92dp" android:layout_marginStart="22dp" android:fillViewport="true" android:scrollbars="none">
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="vertical">
 %s      </LinearLayout>
     </ScrollView>
@@ -430,11 +426,25 @@ wr(M+'res/layout/activity_pad_settings.xml',screen(ib%('padback','pad_back','pad
 p=M+'res/values/styles.xml'; s=rd(p)
 def big(m):
     n='' if 'day' in m.group(1).lower() else 'N'
-    return m.group(0)+'\n        <item name="colorControlNormal">@color/iconPrimary%s</item>\n        <item name="buttonStyle">@style/PadButton</item>'%n
+    return m.group(0)+'\n        <item name="android:fontFamily">@font/galmuri11</item>\n        <item name="fontFamily">@font/galmuri11</item>\n        <item name="colorControlNormal">@color/iconPrimary%s</item>\n        <item name="buttonStyle">@style/PadButton</item>'%n
 s,n=re.subn(r'<style name="(AppTheme[^"]*)" parent="Theme\.AppCompat[^"]*">',big,s); assert n
 s=s.replace('</resources>','''    <style name="PadButton" parent="Widget.AppCompat.Button">
         <item name="android:minHeight">60dp</item>
         <item name="android:textSize">18sp</item>
+        <item name="android:background">@drawable/pad_card_bg</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="PadDialog" parent="android:Theme.DeviceDefault.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/pad_dialog</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="android:colorAccent">@color/pad_orange</item>
+        <item name="android:fontFamily">@font/galmuri11</item>
+    </style>
+    <style name="PadDialogN" parent="android:Theme.DeviceDefault.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/pad_dialog_n</item>
+        <item name="android:colorBackground">#222A3B</item>
+        <item name="android:colorAccent">@color/pad_orange</item>
+        <item name="android:fontFamily">@font/galmuri11</item>
     </style>
 </resources>''')
 wr(p,s)

@@ -3,8 +3,6 @@ package com.mandarin.bcu
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
@@ -91,9 +89,9 @@ abstract class PadScreen : AppCompatActivity() {
 
     fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = s
-        textSize = size
+        PixelFont.set(this, size, bold)
+        setLineSpacing(0f, 1.15f)
         setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
     protected fun addToCard(v: View, dp: Float) {
@@ -104,12 +102,8 @@ abstract class PadScreen : AppCompatActivity() {
         list.addView(text(title, 16f, orange, true).apply { setPadding(px(8f), px(24f), 0, px(8f)) })
         card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            clipToOutline = true
-            background = GradientDrawable().apply {
-                setColor(attr(R.attr.ButtonPrimary))
-                cornerRadius = px(20f).toFloat()
-                setStroke(px(1.5f), attr(R.attr.TableBorder))
-            }
+            setBackgroundResource(R.drawable.pad_panel)
+            setPadding(px(6f), px(6f), px(6f), px(9f))
         }
         list.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }

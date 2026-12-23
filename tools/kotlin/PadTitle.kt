@@ -2,147 +2,162 @@ package com.mandarin.bcu
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.Typeface
+import android.graphics.Rect
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
+import com.mandarin.bcu.PixelArt.Px
 import com.mandarin.bcu.androidutil.StaticStore
+import com.mandarin.bcu.androidutil.fakeandroid.CVGraphics
+import common.CommonStatic
 import common.battle.BasisSet
 import common.pack.UserProfile
+import common.system.P
+import common.util.anim.AnimU
+import common.util.stage.MapColc
 import kotlin.concurrent.thread
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
-/** 시작 화면: 노을 하늘, 큰 제목, 아래에 모인 캐릭터들. 캐릭터는 편성한 고양이와 직접 만든 캐릭터 */
-class PadTitle @JvmOverloads constructor(c: Context, a: AttributeSet? = null) : View(c, a) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    @Volatile private var crowd: List<Bitmap> = emptyList()
+/** 냥시뮬 자료를 그려서 픽셀 엔진에 넘겨줌 */
+class PixelSource(private val who: List<AnimU<*>>) : PixelArt.Source {
+    private fun px(b: Bitmap) = IntArray(b.width * b.height).let { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height); Px(b.width, b.height, it) }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (!StaticStore.init) return
+    private fun draw(w: Int, h: Int, f: (CVGraphics) -> Unit): Px {
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cfg = CommonStatic.getConfig()
+        val ref = cfg.ref
+        cfg.ref = false
+        try { f(CVGraphics(Canvas(b), Paint().apply { isFilterBitmap = true }, Paint(), false).apply { independent = true }) } finally { cfg.ref = ref }
+        return px(b).also { b.recycle() }
+    }
+
+    override fun walker(who: Int, k: Float, w: Int, h: Int, scale: Float) = draw(w, h) { g ->
+        val a = this.who[who]
+        a.check()
+        val e = a.getEAnim(AnimU.UType.WALK)
+        e.setTime((k * e.len()).toInt().toFloat())
+        e.draw(g, P(w / 2f, h.toFloat()), scale)
+    }
+
+    override fun back(id: Int, w: Int, h: Int, ground: Int) = draw(w, h) { g ->
+        val bgs = UserProfile.getBCData().bgs
+        val b = bgs.get(id.coerceIn(0, bgs.size() - 1)) ?: bgs.get(0)
+        b.check()
+        b.draw(g, P(w.toFloat(), h.toFloat()), 0, ground, ground.toDouble() / b.parts[0].height, h - ground + 1)
+    }
+
+    private fun image(v: common.system.VImg?): Px? = (v?.img?.bimg() as? Bitmap)?.let { px(it) }
+
+    override fun castle(id: Int): Px {
+        for (mc in MapColc.values()) for (m in mc.maps.list) for (s in m.list.list)
+            if (s.castle != null && s.castle.id == id && s.castle.pack == common.pack.Identifier.DEF) try { image(s.castle.get().img)?.let { return it } } catch (e: Exception) { }
+        return Px(1, 1)
+    }
+
+    override fun base(): Px {
+        val o = Px(128, 384)
+        val kind = try { BasisSet.current().sele.nyc } catch (e: Exception) { intArrayOf(0, 0, 0) }
+        val all = CommonStatic.getBCAssets().main
+        for ((part, y) in listOf(2 to 256, 0 to 128, 1 to 256)) image(all[part][kind[part].coerceIn(0, all[part].size - 1)])?.let { over(o, it, y) }
+        return o
+    }
+
+    private fun over(to: Px, s: Px, y: Int) {
+        for (j in 0 until minOf(s.h, to.h - y)) for (i in 0 until minOf(s.w, to.w)) {
+            val c = s.d[j * s.w + i]
+            if (c ushr 24 > 100) to.d[(y + j) * to.w + i] = c
+        }
+    }
+
+    override fun count() = who.size
+}
+
+/** 픽셀 장면을 화면에 크게 보여 줌. 점 하나가 정확히 같은 크기로 보이게 정수배로 키움 */
+abstract class SceneView(c: Context, a: AttributeSet?) : View(c, a) {
+    private val p = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+    private var bit: Bitmap? = null
+    private var zoom = 1
+    private var start = 0L
+    private var last = 0L
+    private var made = 0
+
+    @Volatile private var scene: PixelArt.Scene? = null
+
+    protected abstract fun people(): List<AnimU<*>>
+    protected abstract fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene
+    protected abstract fun key(): String
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        if (w < 10 || h < 10 || !StaticStore.init) return
+        zoom = maxOf(1, minOf((h / 266f).roundToInt(), w / 215))
+        val lw = (w + zoom - 1) / zoom
+        val lh = (h + zoom - 1) / zoom
+        val me = ++made
         thread {
             try {
-                val own = PadDex.mine().map { it.anim }.takeLast(6)
-                val line = try { BasisSet.current().sele.lu.fs.flatMap { it.toList() }.filterNotNull().map { it.anim } } catch (e: Exception) { emptyList() }
-                val base = if (own.size + line.size >= 5) emptyList() else (0..4).mapNotNull { UserProfile.getBCData().units.get(it)?.forms?.get(0)?.anim }
-                crowd = (own + line + base).take(12).mapNotNull { PadArt.portrait(it) }
+                val who = people()
+                val k = "${key()} $lw $lh ${who.joinToString { System.identityHashCode(it).toString() }}"
+                val old = cache[javaClass.simpleName]
+                if (old != null && old.first == k) scene = old.second
+                else {
+                    val src = PixelSource(who)
+                    val s = make(src, lw, lh)
+                    if (me != made) return@thread
+                    scene = s
+                    postInvalidate()
+                    for (i in who.indices) if (me == made) try { s.add(src, i) } catch (e: Exception) { e.printStackTrace() }
+                    if (me == made) cache[javaClass.simpleName] = k to s
+                }
             } catch (e: Exception) { e.printStackTrace() }
             postInvalidate()
         }
     }
 
-    private fun cloud(c: Canvas, x: Float, y: Float, r: Float) {
-        val parts = listOf(-1.5f to 0.15f, -0.6f to -0.35f, 0.5f to -0.2f, 1.4f to 0.2f, 0f to 0.3f)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = r * 0.14f
-        p.color = 0xFF4F8FA8.toInt()
-        parts.forEach { (a, b) -> c.drawCircle(x + a * r, y + b * r, r, p) }
-        p.style = Paint.Style.FILL
-        p.color = 0xFFBFE6EE.toInt()
-        parts.forEach { (a, b) -> c.drawCircle(x + a * r, y + b * r, r, p) }
-    }
-
-    /** 성과 산의 금빛 그림자 */
-    private fun town(c: Canvas, w: Float, h: Float) {
-        val u = h / 100f
-        fun shape(fill: Int, d: Path) {
-            p.style = Paint.Style.FILL; p.color = fill; c.drawPath(d, p)
-            p.style = Paint.Style.STROKE; p.strokeWidth = 0.7f * u; p.color = 0xFF8A4A08.toInt(); p.strokeJoin = Paint.Join.ROUND; c.drawPath(d, p)
-        }
-        shape(0xFFE79A1C.toInt(), Path().apply { moveTo(-5 * u, 90 * u); lineTo(w * 0.16f, 40 * u); lineTo(w * 0.24f, 52 * u); lineTo(w * 0.33f, 36 * u); lineTo(w * 0.52f, 90 * u); close() })
-        shape(0xFFE79A1C.toInt(), Path().apply { moveTo(w * 0.5f, 90 * u); lineTo(w * 0.7f, 42 * u); lineTo(w * 0.78f, 54 * u); lineTo(w * 0.87f, 38 * u); lineTo(w + 5 * u, 90 * u); close() })
-        for (s in listOf(-1, 1)) {
-            val x = if (s < 0) w * 0.09f else w * 0.91f
-            // 귀가 달린 탑
-            for ((k, y) in listOf(13f to 60f, 10f to 42f, 7f to 26f)) {
-                shape(0xFFF6B42C.toInt(), Path().apply { addRect(x - k * 0.7f * u, y * u, x + k * 0.7f * u, (y + 18) * u, Path.Direction.CW) })
-                shape(0xFFC8571B.toInt(), Path().apply { moveTo(x - k * 1.25f * u, (y + 2) * u); lineTo(x - k * 0.9f * u, (y - 5) * u); lineTo(x - k * 0.5f * u, (y - 2) * u); lineTo(x + k * 0.5f * u, (y - 2) * u); lineTo(x + k * 0.9f * u, (y - 5) * u); lineTo(x + k * 1.25f * u, (y + 2) * u); close() })
-            }
-        }
-    }
-
-    private fun word(c: Canvas, s: String, x: Float, y: Float, size: Float, top: Int, bottom: Int, line: Int, tilt: Float) {
-        p.typeface = Typeface.DEFAULT_BOLD
-        p.textAlign = Paint.Align.CENTER
-        p.textSize = size
-        p.textScaleX = 1.08f
-        p.strokeJoin = Paint.Join.ROUND
-        c.save()
-        c.rotate(tilt, x, y)
-        for ((k, col, d) in listOf(Triple(0.42f, 0xFF1B1B1B.toInt(), 0.09f), Triple(0.32f, -1, 0f), Triple(0.2f, line, 0.05f), Triple(0.09f, line, 0f))) {
-            p.style = Paint.Style.FILL_AND_STROKE
-            p.strokeWidth = size * k
-            p.color = col
-            c.drawText(s, x, y + size * d, p)
-        }
-        p.style = Paint.Style.FILL_AND_STROKE
-        p.strokeWidth = size * 0.035f
-        p.color = top
-        c.drawText(s, x, y, p)
-        // 글자 아래쪽 절반은 다른 단색
-        c.clipRect(x - size * 6, y - size * 0.34f, x + size * 6, y + size)
-        p.color = bottom
-        c.drawText(s, x, y, p)
-        c.restore()
-        p.textScaleX = 1f
-    }
-
     override fun onDraw(c: Canvas) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val u = minOf(h, w * 0.75f) / 112f
-        val t = SystemClock.uptimeMillis() / 1000f
-        p.shader = LinearGradient(0f, 0f, 0f, h * 0.7f, 0xFFF26A12.toInt(), 0xFFFFD257.toInt(), Shader.TileMode.CLAMP)
-        p.style = Paint.Style.FILL
-        c.drawRect(0f, 0f, w, h, p)
-        p.shader = null
-        town(c, w, h)
-        cloud(c, w * 0.05f, h * 0.72f, 9 * h / 100)
-        cloud(c, w * 0.95f, h * 0.72f, 9 * h / 100)
-
-        val cy = h * 0.235f
-        word(c, "냥시뮬", w / 2 - 9 * u, cy, 23 * u, 0xFFFFF3B0.toInt(), 0xFFFFD43B.toInt(), 0xFFC22F2F.toInt(), -4f)
-        word(c, "패드", w / 2 + 20 * u, cy + 23 * u, 23 * u, 0xFFD9FBFF.toInt(), 0xFF66DDF2.toInt(), 0xFF1D4E9E.toInt(), 3f)
-        pad(c, w / 2 - 21 * u, cy + 15 * u, u)
-
-        val all = crowd
-        if (all.isNotEmpty()) for (row in 0..2) {
-            val size = h * (0.13f + row * 0.035f)
-            val y = h * (0.86f + row * 0.09f)
-            val gap = size * 1.02f
-            val n = (w / gap).toInt() + 2
-            for (i in 0 until n) {
-                val b = all[(i * 5 + row * 3) % all.size]
-                val s = minOf(size * 1.25f / b.width, size * 1.15f / b.height)
-                val x = i * gap - (if (row % 2 == 0) 0f else gap / 2)
-                val hop = maxOf(0f, sin(t * 3.2f + i * 1.7f + row * 2.1f)) * size * 0.07f
-                c.drawBitmap(b, null, RectF(x - b.width * s / 2, y - b.height * s - hop, x + b.width * s / 2, y - hop), p)
-            }
+        val s = scene
+        if (s == null) {
+            c.drawColor(0xFFFFCB48.toInt())
+            return
         }
-        if (isShown) postInvalidateDelayed(33)
+        val now = SystemClock.uptimeMillis()
+        if (start == 0L) start = now
+        val b = bit?.takeIf { it.width == s.w && it.height == s.h } ?: Bitmap.createBitmap(s.w, s.h, Bitmap.Config.ARGB_8888).also { bit = it; last = 0L }
+        if (now - last >= 60) {
+            last = now
+            s.frame((now - start) / 1000f)
+            b.setPixels(s.out.d, 0, s.w, 0, 0, s.w, s.h)
+        }
+        c.drawBitmap(b, null, Rect(0, 0, s.w * zoom, s.h * zoom), p)
+        if (isShown) postInvalidateDelayed(66)
     }
 
-    /** 제목 옆 게임패드 */
-    private fun pad(c: Canvas, x: Float, y: Float, u: Float) {
-        c.save()
-        c.rotate(-8f, x, y)
-        val r = RectF(x - 13 * u, y - 7 * u, x + 13 * u, y + 7 * u)
-        p.style = Paint.Style.FILL_AND_STROKE
-        for ((k, col) in listOf(5f to 0xFF1B1B1B.toInt(), 3f to -1, 0.2f to 0xFF1B1B1B.toInt())) { p.strokeWidth = k * u; p.color = col; c.drawRoundRect(r, 7 * u, 7 * u, p) }
-        p.style = Paint.Style.FILL
-        p.color = -1
-        c.drawRect(x - 9.5f * u, y - 1.2f * u, x - 2.5f * u, y + 1.2f * u, p)
-        c.drawRect(x - 7.2f * u, y - 3.5f * u, x - 4.8f * u, y + 3.5f * u, p)
-        p.color = 0xFFFFD43B.toInt()
-        c.drawCircle(x + 4.5f * u, y + 1.8f * u, 2 * u, p)
-        p.color = 0xFFFF8FB8.toInt()
-        c.drawCircle(x + 8.8f * u, y - 1.8f * u, 2 * u, p)
-        c.restore()
+    companion object {
+        private val cache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, PixelArt.Scene>>()
+
+        fun lineup() = try { BasisSet.current().sele.lu.fs.flatMap { it.toList() }.filterNotNull().map { it.anim } } catch (e: Exception) { emptyList() }
+        fun basic(vararg id: Int) = id.toList().mapNotNull { UserProfile.getBCData().units.get(it)?.forms?.get(0)?.anim }
     }
+}
+
+/** 시작 화면: 노을 산, 금빛 성, 줄지어 선 고양이들. 직접 만든 캐릭터와 편성도 섞여 나옴 */
+class PadTitle @JvmOverloads constructor(c: Context, a: AttributeSet? = null) : SceneView(c, a) {
+    override fun people() = (basic(0) + PadDex.mine().map { it.anim }.takeLast(4) + lineup() + basic(1, 2, 4, 3)).distinct().take(10)
+    override fun key() = "title"
+    override fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene {
+        val b = BitmapFactory.decodeResource(resources, R.drawable.pad_title, BitmapFactory.Options().apply { inScaled = false })
+        val d = IntArray(b.width * b.height)
+        b.getPixels(d, 0, b.width, 0, 0, b.width, b.height)
+        return PixelArt.Title(s, w, h, Px(b.width, b.height, d))
+    }
+}
+
+/** 메뉴 화면: 전투 배경과 내 냥코성, 성 앞을 걷는 편성 */
+class PadHome @JvmOverloads constructor(c: Context, a: AttributeSet? = null) : SceneView(c, a) {
+    private val prefs = PadPrefs(c)
+    override fun people() = if (!prefs.homeCats) emptyList() else lineup().ifEmpty { basic(0, 1, 2, 4, 3) }.take(6)
+    override fun key() = "menu ${prefs.homeBg} ${try { BasisSet.current().sele.nyc.joinToString() } catch (e: Exception) { "" }}"
+    override fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene = PixelArt.Menu(s, w, h, prefs.homeBg, if (w > h) 0.4f else 0.1f, if (w > h) 72 else 52)
 }
