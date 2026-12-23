@@ -297,7 +297,7 @@ class CustomStudio : PadScreen() {
     private fun takeStats(d: CustomEntity, a: AnimCE) = chooseBase("누구의 능력치를 가져올까요?") { src ->
         val m = if (src is Enemy) src.de else (src as Form).du
         val n = if (src is Enemy) nameOf(src) else nameOf(src as Form)
-        ask("$n 의 체력, 공격, 속성, 특수능력을 모두 가져올까요? 지금 능력치는 사라져요. 모습은 그대로예요.", "가져오기") {
+        ask("${n}의 체력, 공격, 속성, 특수능력을 모두 가져올까요? 지금 능력치는 사라져요. 모습은 그대로예요.", "가져오기") {
             guard { d.importData(m); PadCustom.refreshLimit(d, a); save(); redraw() }
         }
     }
