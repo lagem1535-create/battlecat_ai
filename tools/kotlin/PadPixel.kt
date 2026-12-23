@@ -64,7 +64,7 @@ class PadEditor(private val s: PadScreen, title: String, canvas: View, below: Vi
     fun head(t: String): TextView {
         val v = s.text(t, 16f, s.orange, true).apply { setPadding(s.px(4f), s.px(14f), 0, s.px(6f)) }
         panel.addView(v)
-        grid = GridLayout(s).apply { columnCount = 4 }
+        grid = GridLayout(s).apply { columnCount = 3 }
         panel.addView(grid)
         return v
     }
@@ -83,7 +83,7 @@ class PadEditor(private val s: PadScreen, title: String, canvas: View, below: Vi
             addView(s.text(label, 13f, s.attr(R.attr.TextPrimary), true).apply { maxLines = 1; gravity = Gravity.CENTER })
             setOnClickListener { click(this) }
         }
-        grid!!.addView(v, GridLayout.LayoutParams().apply { width = s.px(75f); height = s.px(70f); setMargins(s.px(3f), s.px(3f), s.px(3f), s.px(3f)) })
+        grid!!.addView(v, GridLayout.LayoutParams().apply { width = s.px(102f); height = s.px(72f); setMargins(s.px(3f), s.px(3f), s.px(3f), s.px(3f)) })
         return v
     }
 

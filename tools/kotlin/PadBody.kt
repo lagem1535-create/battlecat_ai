@@ -512,7 +512,7 @@ class PadBody(private val s: CustomStudio, private val a: AnimCE, private val al
             s.dialog().setTitle("동작 고르기").setItems(Array(n) { MOTIONS[a.types[it]] ?: a.types[it].name }) { _, k -> v.type = k; v.onSelect?.invoke() }.show()
         }
 
-        d.tool(R.drawable.pad_bring, "부위 가져오기") { bring() }
+        d.tool(R.drawable.pad_bring, "가져오기") { bring() }
         d.tool(R.drawable.pad_number, "숫자로") { numbers() }
         d.tool(R.drawable.pad_joint, "붙일 곳") {
             val i = v.sel

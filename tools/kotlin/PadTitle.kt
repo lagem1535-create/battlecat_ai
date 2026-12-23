@@ -86,18 +86,22 @@ abstract class SceneView(c: Context, a: AttributeSet?) : View(c, a) {
 
     @Volatile private var scene: PixelArt.Scene? = null
 
+    protected open fun ready() = StaticStore.init
+    protected open val tick = 66L
     protected abstract fun people(): List<AnimU<*>>
     protected abstract fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene
     protected abstract fun key(): String
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        if (w < 10 || h < 10 || !StaticStore.init) return
+        if (w < 10 || h < 10 || !ready()) return
         zoom = maxOf(1, minOf((h / 266f).roundToInt(), w / 215))
         val lw = (w + zoom - 1) / zoom
         val lh = (h + zoom - 1) / zoom
         val me = ++made
         thread {
-            try {
+            // 시작 화면과 메뉴를 차례로 만듦
+            synchronized(cache) { try {
+                if (me != made) return@thread
                 val who = people()
                 val k = "${key()} $lw $lh ${who.joinToString { System.identityHashCode(it).toString() }}"
                 val old = cache[javaClass.simpleName]
@@ -111,9 +115,14 @@ abstract class SceneView(c: Context, a: AttributeSet?) : View(c, a) {
                     for (i in who.indices) if (me == made) try { s.add(src, i) } catch (e: Exception) { e.printStackTrace() }
                     if (me == made) cache[javaClass.simpleName] = k to s
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { e.printStackTrace() } }
             postInvalidate()
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        made++
     }
 
     override fun onDraw(c: Canvas) {
@@ -131,7 +140,14 @@ abstract class SceneView(c: Context, a: AttributeSet?) : View(c, a) {
             b.setPixels(s.out.d, 0, s.w, 0, 0, s.w, s.h)
         }
         c.drawBitmap(b, null, Rect(0, 0, s.w * zoom, s.h * zoom), p)
-        if (isShown) postInvalidateDelayed(66)
+        if (isShown) postInvalidateDelayed(tick)
+    }
+
+    protected fun titleArt(): Px {
+        val b = BitmapFactory.decodeResource(resources, R.drawable.pad_title, BitmapFactory.Options().apply { inScaled = false })
+        val d = IntArray(b.width * b.height)
+        b.getPixels(d, 0, b.width, 0, 0, b.width, b.height)
+        return Px(b.width, b.height, d)
     }
 
     companion object {
@@ -146,12 +162,18 @@ abstract class SceneView(c: Context, a: AttributeSet?) : View(c, a) {
 class PadTitle @JvmOverloads constructor(c: Context, a: AttributeSet? = null) : SceneView(c, a) {
     override fun people() = (basic(0) + PadDex.mine().map { it.anim }.takeLast(4) + lineup() + basic(1, 2, 4, 3)).distinct().take(10)
     override fun key() = "title"
-    override fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene {
-        val b = BitmapFactory.decodeResource(resources, R.drawable.pad_title, BitmapFactory.Options().apply { inScaled = false })
-        val d = IntArray(b.width * b.height)
-        b.getPixels(d, 0, b.width, 0, 0, b.width, b.height)
-        return PixelArt.Title(s, w, h, Px(b.width, b.height, d))
-    }
+    override fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene = PixelArt.Title(s, w, h, titleArt())
+}
+
+/** 자료를 읽는 동안의 화면 */
+class PadSplash @JvmOverloads constructor(c: Context, a: AttributeSet? = null) : SceneView(c, a) {
+    override fun ready() = true
+
+    // 자료를 읽는 일이 먼저이므로 천천히 움직임
+    override val tick = 180L
+    override fun people() = emptyList<AnimU<*>>()
+    override fun key() = "splash"
+    override fun make(s: PixelSource, w: Int, h: Int): PixelArt.Scene = PixelArt.Splash(w, h, titleArt())
 }
 
 /** 메뉴 화면: 전투 배경과 내 냥코성, 성 앞을 걷는 편성 */

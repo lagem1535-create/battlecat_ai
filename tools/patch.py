@@ -456,3 +456,32 @@ E=os.path.dirname(os.path.abspath(__file__))+'/kotlin/'
 for f in os.listdir(E): wr(J+f,rd(E+f))
 G=os.path.dirname(os.path.abspath(__file__))+'/engine/'
 for f in os.listdir(G): wr(M+'java/common/util/anim/'+f,rd(G+f))
+# --- 여러 화면이 같은 자료를 동시에 읽어도 꼬이지 않게 함
+sub(M+'java/common/util/anim/AnimD.java',('\tpublic void check() {\n\t\tif (!loaded)','\tpublic synchronized void check() {\n\t\tif (!loaded)'))
+sub(M+'java/common/util/anim/AnimU.java',('\tpublic void partial() {','\tpublic synchronized void partial() {'))
+sub(M+'java/common/util/anim/AnimCE.java',('\tpublic void partial() {','\tpublic synchronized void partial() {'))
+sub(M+'java/common/util/pack/Background.java',('    public void check() {','    public synchronized void check() {'))
+# --- 로딩 화면
+wr(M+'res/drawable/pad_progress.xml','<layer-list %s><item android:id="@android:id/background">%s</item><item android:id="@android:id/progress" android:left="6dp" android:right="6dp" android:top="6dp" android:bottom="6dp"><clip><shape><solid android:color="#5CC4F5" /></shape></clip></item></layer-list>\n'%(A,inner(pbox('#FFFFFF','#FFFFFF','#FFFFFF'))))
+LOAD="""<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout %s android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFCB48">
+    <com.mandarin.bcu.PadSplash android:layout_width="match_parent" android:layout_height="match_parent" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignParentBottom="true" android:gravity="center_horizontal"
+        android:orientation="vertical" android:paddingHorizontal="48dp" android:paddingBottom="36dp">
+        <ProgressBar android:id="@+id/prog" style="@style/Widget.AppCompat.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="34dp"
+            android:indeterminateTint="#2488BD" android:progressDrawable="@drawable/pad_progress" />
+        <com.mandarin.bcu.PixelText android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:text="@string/down_state_rea" android:textColor="#1B1418" android:textSize="18sp" />
+        <Button android:id="@+id/retry" android:layout_width="wrap_content" android:layout_height="60dp" android:layout_marginTop="12dp" android:background="@drawable/pad_btn_yellow"
+            android:paddingHorizontal="28dp" android:text="@string/down_redown" android:textAllCaps="false" android:textColor="#1B1418" />
+    </LinearLayout>
+</RelativeLayout>
+"""%NS
+for v in ('layout','layout-land'): wr(M+'res/%s/activity_check_update_screen.xml'%v,LOAD)
+# --- 노란 줄 위에서 흐리던 아이콘을 글씨와 같은 색으로
+for d in os.listdir(M+'res'):
+    if d.startswith('drawable'):
+        for f in os.listdir(M+'res/'+d):
+            if f.endswith('.xml') and f[:-4] not in ('ic_baseline_arrow_downward_24','ic_delete_forever_black_24dp','ic_autorenew_black_24dp'):
+                q=M+'res/'+d+'/'+f; x=rd(q); y=re.sub(r'android:tint="#(FF)?(D8D8D8|DDDDDD)"','android:tint="?attr/UnitinfoName"',x)
+                if x!=y: wr(q,y)

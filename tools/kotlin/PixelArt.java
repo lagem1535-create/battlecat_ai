@@ -343,6 +343,38 @@ public final class PixelArt {
         }
     }
 
+    /** 자료를 읽는 동안 보이는 화면. 햇살과 제목만 있어서 자료가 없어도 그릴 수 있음 */
+    public static final class Splash extends Scene {
+        private final Px title;
+        private final float[] ray;
+        private final int[] back;
+
+        public Splash(int w, int h, Px title) {
+            super(w, h);
+            this.title = title;
+            ray = new float[w * h];
+            back = new int[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    int i = y * w + x, d = (BAYER[(y & 3) * 4 + (x & 3)] - 8) * h / 120;
+                    ray[i] = (float) (Math.atan2(y - h * 0.4, x - w * 0.5) / (Math.PI * 2) + 1);
+                    // 띠 모양으로 색이 바뀌는 노을
+                    float k = Math.max(0, Math.min(8, (y + d) * 9 / h)) / 8f;
+                    back[i] = mix(0xFFF26A1E, 0xFFFFD250, k);
+                }
+        }
+
+        @Override
+        public void add(Source s, int i) {}
+
+        @Override
+        public void frame(float t) {
+            for (int i = 0; i < back.length; i++)
+                out.d[i] = ((int) ((ray[i] + t * 0.02f) * 28) & 1) == 0 ? mix(back[i], 0xFFFFF3B8, 0.24f) : back[i];
+            put(out, title, (w - title.w) / 2, h * 40 / 100 - title.h / 2 + Math.round((float) Math.sin(t * 2.2f) * 2), false);
+        }
+    }
+
     /** 메뉴 화면: 진짜 전투 배경, 냥코성, 성 앞을 걷는 편성 */
     public static final class Menu extends Scene {
         private final Px back;
