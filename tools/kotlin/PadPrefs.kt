@@ -18,6 +18,8 @@ class PadPrefs(context: Context) {
     val sp = context.getSharedPreferences("pad_settings", Context.MODE_PRIVATE)
 
     val homeCats get() = sp.getBoolean("homeCats", true)
+    val pixelBattle get() = sp.getBoolean("pixelBattle", false)
+    val pixelSize get() = sp.getInt("pixelSize", 3)
     val homeBg get() = sp.getInt("homeBg", 0)
     val buttonDp get() = sp.getInt("buttonDp", 64)
     val startSpeed get() = sp.getInt("startSpeed", 0)

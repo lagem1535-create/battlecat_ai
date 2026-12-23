@@ -550,6 +550,97 @@ public final class PadCustom {
         q[11] = mm.ints[2];
     }
 
+    // ---- 진화 형태
+
+    public static final int MAX_FORMS = 4;
+
+    /** 고른 캐릭터를 바탕으로 다음 형태를 붙임 */
+    public static Form addForm(UserPack p, Unit u, MaskEntity de, AnimU<?> anim, String name, boolean flip, FakeImage icon) {
+        int n = u.forms.length, k = n;
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (Form f : u.forms)
+            used.add(((AnimCE) f.anim).id.id);
+        while (used.contains("unit_" + u.id.id + "_" + k))
+            k++;
+        AnimCE a = copyAnim(p, anim, "unit_" + u.id.id + "_" + k);
+        if (flip)
+            flip(a);
+        CustomUnit cu = new CustomUnit();
+        Form f = new Form(u, n, "", a, cu);
+        cu.importData(de);
+        minPos(cu, a);
+        f.names.put(name);
+        if (icon != null)
+            setIcon(a, icon, null);
+        u.forms = Arrays.copyOf(u.forms, n + 1);
+        u.forms[n] = f;
+        return f;
+    }
+
+    /** 형태 하나를 지움. 편성에 있던 것은 첫 형태로 바꿈 */
+    public static void removeForm(Unit u, Form f) {
+        if (u.forms.length < 2)
+            return;
+        List<Form> ls = new ArrayList<>(Arrays.asList(u.forms));
+        ls.remove(f);
+        u.forms = ls.toArray(new Form[0]);
+        for (int i = 0; i < u.forms.length; i++)
+            u.forms[i].fid = i;
+        for (BasisSet b : BasisSet.list())
+            for (BasisLU lu : b.lb) {
+                boolean hit = false;
+                for (Form[] row : lu.lu.fs)
+                    for (int i = 0; i < row.length; i++)
+                        if (row[i] == f) {
+                            row[i] = u.forms[0];
+                            hit = true;
+                        }
+                if (hit)
+                    lu.lu.renew();
+            }
+        ((AnimCE) f.anim).delete();
+    }
+
+    // ---- 시험장
+
+    public static final String TRIAL = "시험장";
+
+    public static boolean isTrial(Stage s) {
+        return TRIAL.equals(s.names.toString());
+    }
+
+    /** 만든 것을 바로 싸워 보는 스테이지. e가 있으면 그 적이, 없으면 level에 맞는 원래 적이 나옴. 하나만 만들어 계속 다시 씀 */
+    public static Stage trial(UserPack p, Enemy e, int level) {
+        Stage st = null;
+        for (Stage s : map(p).list.getList())
+            if (isTrial(s))
+                st = s;
+        if (st == null)
+            st = newStage(p, null, 0, TRIAL);
+        st.data.datas = new SCDef.Line[0];
+        st.health = 1000000;
+        st.len = 4000;
+        st.max = 12;
+        if (e != null) {
+            SCDef.Line l = addLine(st, e);
+            l.number = 0;
+            l.spawn_0 = 30;
+            l.respawn_0 = l.respawn_1 = 300;
+        } else {
+            for (int i = 0; i < 2; i++) {
+                SCDef.Line l = addLine(st, UserProfile.getBCData().enemies.get(SMALL[level][i]));
+                l.number = 0;
+                l.multiple = l.mult_atk = TIMES[level];
+                l.spawn_0 = 60 + i * 120;
+                l.respawn_0 = l.respawn_1 = 200;
+            }
+            SCDef.Line l = addLine(st, UserProfile.getBCData().enemies.get(BOSS[level][0]));
+            l.multiple = l.mult_atk = TIMES[level];
+            l.spawn_0 = 600;
+        }
+        return st;
+    }
+
     // ---- 빠른 스테이지
 
     private static final int[][] SMALL = { { 0, 1, 2 }, { 0, 1, 2, 3, 4 }, { 3, 4, 5, 7, 10 }, { 4, 5, 8, 10, 13 } };

@@ -24,6 +24,46 @@ object PadArt {
         c.drawBitmap(src, r, r, p)
     }
 
+    /** 사진 가장자리에서 이어지는 비슷한 색을 지움. 이미 투명하거나 배경이 고르지 않으면 null */
+    fun cutBack(src: Bitmap): Bitmap? {
+        val w = src.width
+        val h = src.height
+        if (w < 8 || h < 8) return null
+        val d = IntArray(w * h)
+        src.getPixels(d, 0, w, 0, 0, w, h)
+        val edge = ArrayList<Int>()
+        for (x in 0 until w) { edge += x; edge += (h - 1) * w + x }
+        for (y in 1 until h - 1) { edge += y * w; edge += y * w + w - 1 }
+        if (edge.any { d[it] ushr 24 < 250 }) return null
+        fun mid(s: Int) = edge.map { d[it] shr s and 255 }.sorted()[edge.size / 2]
+        val r = mid(16)
+        val g = mid(8)
+        val b = mid(0)
+        fun near(c: Int) = maxOf(Math.abs((c shr 16 and 255) - r), Math.abs((c shr 8 and 255) - g), Math.abs((c and 255) - b)) < 34
+        val start = edge.filter { near(d[it]) }
+        if (start.size < edge.size * 0.6) return null
+        val gone = BooleanArray(w * h)
+        val q = IntArray(w * h)
+        var n = 0
+        for (i in start) if (!gone[i]) { gone[i] = true; q[n++] = i }
+        var k = 0
+        while (k < n) {
+            val i = q[k++]
+            val x = i % w
+            fun go(j: Int) { if (!gone[j] && near(d[j])) { gone[j] = true; q[n++] = j } }
+            if (x > 0) go(i - 1)
+            if (x < w - 1) go(i + 1)
+            if (i >= w) go(i - w)
+            if (i < w * (h - 1)) go(i + w)
+        }
+        if (n > w * h * 0.985) return null
+        var x0 = w; var y0 = h; var x1 = 0; var y1 = 0
+        for (i in d.indices) if (gone[i]) d[i] = 0 else {
+            x0 = minOf(x0, i % w); x1 = maxOf(x1, i % w); y0 = minOf(y0, i / w); y1 = maxOf(y1, i / w)
+        }
+        return Bitmap.createBitmap(d, y0 * w + x0, w, x1 - x0 + 1, y1 - y0 + 1, Bitmap.Config.ARGB_8888)
+    }
+
     /** 캐릭터가 서 있는 모습의 크기. siz 1 기준, 발 위치가 (0, 0) */
     fun bounds(a: AnimU<*>): RectF? {
         val b = shot(a, 0.25f) ?: return null

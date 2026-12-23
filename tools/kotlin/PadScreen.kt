@@ -50,6 +50,7 @@ abstract class PadScreen : AppCompatActivity() {
                         StaticStore.LUread = true
                         PadPrefs.ensureSavedLineup(this@PadScreen)
                     }
+                    if (this@PadScreen is CustomStudio) PadBackup.auto(this@PadScreen)
                     PadCustom.pack()
                 }
                 list.removeAllViews()

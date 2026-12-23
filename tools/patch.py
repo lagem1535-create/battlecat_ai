@@ -16,10 +16,10 @@ for d,_,fs in os.walk(M+'java/com'):
         n=s.replace('/data/com.mandarin.bcu/','/data/%s/'%APP).replace('com.mandarin.bcu.provider',APP+'.provider')
         if n!=s: wr(p,n)
 sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
- ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
+ ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".PadAiScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.4.0"'),('versionCode 1\n','versionCode 7\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.5.0"'),('versionCode 1\n','versionCode 8\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -485,3 +485,52 @@ for d in os.listdir(M+'res'):
             if f.endswith('.xml') and f[:-4] not in ('ic_baseline_arrow_downward_24','ic_delete_forever_black_24dp','ic_autorenew_black_24dp'):
                 q=M+'res/'+d+'/'+f; x=rd(q); y=re.sub(r'android:tint="#(FF)?(D8D8D8|DDDDDD)"','android:tint="?attr/UnitinfoName"',x)
                 if x!=y: wr(q,y)
+# --- 시험 전투
+sub(J+'BattleSimulation.kt',('val lu = BasisSet.current().sele.copy()\n','val lu = BasisSet.current().sele.copy()\n                PadTrial.apply(lu)\n'))
+# --- 전투 픽셀 모드: 장면만 작은 판에 그리고 버튼은 원래대로
+p=J+'androidutil/battle/BattleBox.java'; s=rd(p)
+i=s.index('        public void draw(FakeGraphics g) {'); j=s.index('        private void setSym(',i); d=s[i:j]
+for a,b in (('            regulate();\n','            regulate();\n\n            FakeGraphics full = g;\n            if (pixel != null)\n                g = pixel.begin(w, h, full);\n'),
+ ('            drawCastleHealthIndicator(g);\n','            if (pixel == null)\n                drawCastleHealthIndicator(g);\n'),
+ ('            drawBtm(g);\n','            if (pixel != null) {\n                pixel.end(full);\n                g = full;\n                drawCastleHealthIndicator(g);\n            }\n\n            drawBtm(g);\n')):
+    assert d.count(a)==1,a
+    d=d.replace(a,b)
+s=s[:i]+d+s[j:]
+a='        public float corr, unir; // siz = pix/p;\n'
+assert a in s
+wr(p,s.replace(a,a+'\n        /** 켜져 있으면 전투 장면을 픽셀로 그림 */\n        public com.mandarin.bcu.PixelBattle pixel;\n',1))
+sub(J+'androidutil/battle/BattleView.kt',('        painter.dpi = StaticStore.dptopx(32f, context)\n','        painter.dpi = StaticStore.dptopx(32f, context)\n        com.mandarin.bcu.PadPrefs(context).let { if (it.pixelBattle) painter.pixel = com.mandarin.bcu.PixelBattle(it.pixelSize) }\n'))
+sub(J+'androidutil/fakeandroid/CVGraphics.kt',
+ ('    override fun drawImage(bimg: FakeImage, x: Float, y: Float) {','''    private var scaled = false
+    private val base = Matrix()
+
+    /** 모든 그림을 k배로 줄여서 그림 */
+    fun setCanvas(c: Canvas, k: Float) {
+        setCanvas(c)
+        scaled = true
+        base.setScale(k, k)
+        m.set(base)
+        c.setMatrix(m)
+    }
+
+    /** 작게 그린 장면을 k배 크기의 점으로 옮김 */
+    fun drawPixels(b: android.graphics.Bitmap, k: Int) {
+        m2.reset()
+        c.setMatrix(m2)
+        c.drawBitmap(b, null, android.graphics.Rect(0, 0, b.width * k, b.height * k), pixelPaint)
+    }
+
+    private val pixelPaint = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+
+    override fun drawImage(bimg: FakeImage, x: Float, y: Float) {'''),
+ ('        c.drawBitmap(bimg.bimg(), m2, bitmapPaint)\n','        c.drawBitmap(bimg.bimg(), m2, bitmapPaint)\n\n        if (scaled)\n            c.setMatrix(base)\n'))
+# --- 노란 버튼 위의 흰 글자는 안 보이므로 어두운 글자로
+import re as _re, glob as _glob
+for f in _glob.glob(M+'res/layout*/*.xml'):
+    s=rd(f)
+    n=_re.sub(r'<[A-Za-z.]*Button\b[^>]*backgroundTint="\?attr/colorAccent"[^>]*>',lambda m:m.group(0).replace('@color/TextPrimaryN','#1B1418'),s)
+    if n!=s: wr(f,n)
+
+# --- AI 연결: 집 안의 http 주소를 쓸 수 있게 함. 그 밖의 주소는 PadAi가 https만 받음
+sub(M+'AndroidManifest.xml',('        android:allowBackup="true"\n','        android:allowBackup="true"\n        android:networkSecurityConfig="@xml/pad_network"\n'))
+wr(M+'res/xml/pad_network.xml','<?xml version="1.0" encoding="utf-8"?>\n<network-security-config>\n    <base-config cleartextTrafficPermitted="true" />\n    <domain-config cleartextTrafficPermitted="false">\n        <domain includeSubdomains="true">anthropic.com</domain>\n        <domain includeSubdomains="true">github.com</domain>\n        <domain includeSubdomains="true">githubusercontent.com</domain>\n    </domain-config>\n</network-security-config>\n')

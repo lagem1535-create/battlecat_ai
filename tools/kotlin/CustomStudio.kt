@@ -78,7 +78,11 @@ class CustomStudio : PadScreen() {
         onImage = null
         if (uri == null || f == null) return@registerForActivityResult
         val b = readImage(uri)
-        if (b == null) StaticStore.showShortMessage(this, "그림을 읽지 못했어요") else f(b)
+        if (b == null) return@registerForActivityResult StaticStore.showShortMessage(this, "그림을 읽지 못했어요")
+        val cut = PadArt.cutBack(b)
+        if (cut == null) return@registerForActivityResult f(b)
+        val v = android.widget.ImageView(this).apply { setImageBitmap(cut); setBackgroundColor(0xFF9FB4C8.toInt()); adjustViewBounds = true; maxHeight = px(260f); setPadding(px(12f), px(12f), px(12f), px(12f)) }
+        dialog().setTitle("배경을 지울까요?").setView(v).setPositiveButton("지우기") { _, _ -> f(cut) }.setNegativeButton("그대로 쓰기") { _, _ -> f(b) }.show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,6 +170,9 @@ class CustomStudio : PadScreen() {
     // ---- 첫 화면
 
     private fun home() {
+        section("도움말")
+        row("처음이라면 여기부터", "만들기부터 전투까지 순서대로 알려 줘요", R.drawable.pad_dex) { help() }
+
         section("적")
         pack.enemies.list.forEach { e ->
             val d = e.de as CustomEnemy
@@ -182,7 +189,7 @@ class CustomStudio : PadScreen() {
         row("새 아군 만들기", "기존 아군이나 적을 골라 바꿔요", R.drawable.pad_plus) { chooseBase("어떤 캐릭터로 만들까요?") { makeUnit(it) } }
 
         section("스테이지")
-        pack.mc.maps.list.flatMap { it.list.list }.forEach { s ->
+        pack.mc.maps.list.flatMap { it.list.list }.filter { !PadCustom.isTrial(it) }.forEach { s ->
             row(nameOf(s), "성 체력 ${s.health}, 등장 줄 ${s.data.datas.size}개", R.drawable.pad_castle) { openStage(s) }.text = "편집"
         }
         row("빠른 스테이지 만들기", "난이도만 고르면 적과 보스가 채워져요", R.drawable.pad_battle) { quickStage() }
@@ -197,6 +204,7 @@ class CustomStudio : PadScreen() {
         row("팩 이름", "만든 것은 이 팩 하나에 모두 저장돼요") {
             askText("팩 이름", pack.desc.names.toString()) { if (it.isNotEmpty()) { pack.desc.names.put(it); save(); redraw() } }
         }.text = pack.desc.names.toString()
+        row("백업과 되돌리기", "만든 것을 모두 파일로 저장하고 다시 불러와요", R.drawable.pad_bring) { backup() }
         row("팩 내보내기", "파일로 만들어 PC판 BCU나 다른 기기로 보내요", R.drawable.pad_share) { export() }
     }
 
@@ -269,7 +277,7 @@ class CustomStudio : PadScreen() {
     /** 사진 고르기 */
     fun pickImage(done: (Bitmap) -> kotlin.Unit) {
         onImage = done
-        imagePicker.launch("image/*")
+        pickFile { imagePicker.launch("image/*") }
     }
 
     private fun openLook(d: CustomEntity, a: AnimCE, f: Form?): kotlin.Unit = open({ "색과 크기" }) {
@@ -488,6 +496,9 @@ class CustomStudio : PadScreen() {
 
     private fun openEnemy(e: Enemy): kotlin.Unit = open({ nameOf(e) }) {
         val d = e.de as CustomEnemy
+        section("시험")
+        row("바로 싸워 보기", "지금 편성으로 이 적과 싸워요", R.drawable.pad_battle) { fight(PadCustom.trial(pack, e, 0), null) }
+
         section("겉모습")
         preview(e.anim)
         nameRow(nameOf(e)) { e.names.put(it) }
@@ -507,9 +518,56 @@ class CustomStudio : PadScreen() {
         }
     }
 
+    /** 시험장에서 바로 전투. 저장된 편성은 바뀌지 않음 */
+    private fun fight(s: Stage, f: Form?) = guard {
+        save()
+        PadTrial.next(f)
+        startActivity(Intent(this, BattleSimulation::class.java).putExtra("Data", JsonEncoder.encode(s.id).toString()).putExtra("star", 0).putExtra("item", 1))
+    }
+
+    private fun tryUnit(f: Form) = dialog().setTitle("누구와 싸울까요?").setItems(arrayOf("약한 적", "보통 적", "강한 적", "아주 강한 적")) { _, i ->
+        fight(PadCustom.trial(pack, null, i), f)
+    }.show()
+
+    /** 지금 쓰는 편성에 넣음. 빈 칸이 없으면 바꿀 칸을 고름 */
+    private fun toLineup(f: Form) {
+        val lu = BasisSet.current().sele.lu
+        fun put(r: Int, c: Int) {
+            lu.fs[r][c] = f
+            lu.arrange()
+            lu.renew()
+            StaticStore.saveLineUp(this, true)
+            StaticStore.showShortMessage(this, "${BasisSet.current().sele.name} 편성에 넣었어요")
+            redraw()
+        }
+        val all = (0..1).flatMap { r -> (0..4).map { r to it } }
+        val same = all.firstOrNull { (r, c) -> lu.fs[r][c]?.unit === f.unit }
+        if (same != null) return put(same.first, same.second)
+        val free = all.firstOrNull { (r, c) -> lu.fs[r][c] == null }
+        if (free != null) return put(free.first, free.second)
+        grid("누구 대신 넣을까요?", all.map { (r, c) -> lu.fs[r][c]!!.let { x -> Pick(nameOf(x), { iconOf(x) }, r to c) } }) { x -> (x as Pair<*, *>).let { put(it.first as Int, it.second as Int) } }
+    }
+
+    private fun addForm(u: Unit) = chooseBase("어떤 모습으로 진화할까요?") { src ->
+        guard {
+            val f = if (src is Form) PadCustom.addForm(pack, u, src.du, src.anim, "나만의 ${nameOf(src)}", false, null)
+            else (src as Enemy).let { PadCustom.addForm(pack, u, it.de, it.anim, "나만의 ${nameOf(it)}", true, FIBM.build(deployIcon(iconOf(it)))) }
+            look(f.anim as AnimCE).forget()
+            save()
+            redraw()
+            openForm(f)
+        }
+    }
+
     private fun openUnit(u: Unit): kotlin.Unit = open({ nameOf(u.forms[0]) }) {
+        section("시험과 편성")
+        row("바로 싸워 보기", "이 아군을 첫 칸에 넣고 싸워요", R.drawable.pad_battle) { tryUnit(u.forms.last()) }
+        val inside = BasisSet.current().sele.lu.fs.any { r -> r.any { it?.unit === u } }
+        row("편성에 넣기", if (inside) "지금 편성에 들어 있어요" else "지금 쓰는 편성의 빈 칸에 들어가요", R.drawable.pad_lineup) { toLineup(u.forms.last()) }
+
         section("형태")
         u.forms.forEach { f -> row("${f.fid + 1}단계: ${nameOf(f)}", "체력 ${(f.du as CustomUnit).hp}", iconOf(f)) { openForm(f) }.text = "편집" }
+        if (u.forms.size < PadCustom.MAX_FORMS) row("진화 형태 추가하기", "다음 단계 모습을 하나 더 만들어요", R.drawable.pad_plus) { addForm(u) }
 
         section("레벨과 희귀도")
         pick("희귀도", "레벨과 편성 필터에 쓰여요", listOf("기본" to 0, "EX" to 1, "레어" to 2, "슈퍼레어" to 3, "울트라슈퍼레어" to 4, "레전드레어" to 5), { u.rarity }) { u.rarity = it }
@@ -517,11 +575,12 @@ class CustomStudio : PadScreen() {
         number("최대 + 레벨", "", { u.maxp }, 0, 200) { u.maxp = it }
 
         section("관리")
+        row("이 아군 복제하기", "모든 형태를 똑같이 하나 더 만들어요") { pages.removeAt(pages.size - 1); makeUnit(u.forms[0]) }
         row("이 아군 지우기", "편성에서도 빠져요") {
             ask("${nameOf(u.forms[0])} 을(를) 지울까요? 되돌릴 수 없어요.", "지우기") {
                 u.forms.forEach { look(it.anim as AnimCE).forget() }
                 PadCustom.delete(pack, u)
-                StaticStore.saveLineUp(this, false)
+                StaticStore.saveLineUp(this, true)
                 goBack()
             }
         }
@@ -529,6 +588,10 @@ class CustomStudio : PadScreen() {
 
     private fun openForm(f: Form): kotlin.Unit = open({ nameOf(f) }) {
         val d = f.du as CustomUnit
+        section("시험과 편성")
+        row("바로 싸워 보기", "이 형태를 첫 칸에 넣고 싸워요", R.drawable.pad_battle) { tryUnit(f) }
+        row("편성에 넣기", "지금 쓰는 편성에 이 형태로 들어가요", R.drawable.pad_lineup) { toLineup(f) }
+
         section("겉모습")
         preview(f.anim)
         nameRow(nameOf(f)) { f.names.put(it) }
@@ -540,6 +603,17 @@ class CustomStudio : PadScreen() {
         number("재생산 시간", "연구력을 적용하기 전 시간", { d.resp }, 0, 100000, ::frames) { d.resp = it }
 
         shared(d, true)
+        if (f.unit.forms.size > 1) {
+            section("관리")
+            row("이 형태 지우기", "편성에 있으면 1단계로 바뀌어요") {
+                ask("${nameOf(f)} 형태를 지울까요? 되돌릴 수 없어요.", "지우기") {
+                    look(f.anim as AnimCE).forget()
+                    PadCustom.removeForm(f.unit, f)
+                    StaticStore.saveLineUp(this, true)
+                    goBack()
+                }
+            }
+        }
     }
 
     private fun nameRow(now: String, set: (String) -> kotlin.Unit) {
@@ -562,7 +636,7 @@ class CustomStudio : PadScreen() {
                     }
                 }
             }
-            imagePicker.launch("image/*")
+            pickFile { imagePicker.launch("image/*") }
         }
         row("좌우 뒤집기", "캐릭터가 반대쪽을 보면 눌러 주세요") {
             PadCustom.flip(a)
@@ -828,6 +902,89 @@ class CustomStudio : PadScreen() {
         row("이 줄 지우기", "") { PadCustom.removeLine(s, l); goBack() }
     }
 
+    // ---- 백업과 도움말
+
+    private val backupOut = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri != null) busy("백업을 만드는 중") { contentResolver.openOutputStream(uri)!!.use { PadBackup.write(this, it) }; "백업을 저장했어요" }
+    }
+
+    private val backupIn = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) restore { contentResolver.openInputStream(uri)!! }
+    }
+
+    /** 파일 고르는 앱이 없는 기기에서도 꺼지지 않게 함 */
+    private fun pickFile(open: () -> kotlin.Unit) = try { open() } catch (_: android.content.ActivityNotFoundException) {
+        StaticStore.showShortMessage(this, "이 기기에는 파일을 고르는 앱이 없어요")
+    }
+
+    /** 저장할 곳을 고를 수 없으면 다른 앱으로 보냄 */
+    private fun shareBackup() = busy("백업을 만드는 중") {
+        PadBackup.auto(this, true)
+        val f = PadBackup.list(this).first()
+        runOnUiThread { share(f, "백업 보내기") }
+        "백업했어요"
+    }
+
+    /** 오래 걸리는 일을 뒤에서 하고 결과를 알려 줌 */
+    private fun busy(title: String, what: () -> String) {
+        save()
+        setHead(title)
+        lifecycleScope.launch {
+            val m = withContext(Dispatchers.IO) { try { what() } catch (e: Exception) { e.printStackTrace(); "하지 못했어요: ${e.message}" } }
+            StaticStore.showShortMessage(this@CustomStudio, m)
+            redraw()
+        }
+    }
+
+    private fun restore(input: () -> java.io.InputStream) =
+        ask("지금 만든 캐릭터, 스테이지, 편성이 모두 백업 때의 것으로 바뀌어요. 지금 것은 자동 백업에 하나 남겨 둬요. 되돌린 다음 앱이 다시 켜져요.", "되돌리기") {
+            save()
+            // 되돌린 자료를 옛 자료로 덮어쓰지 않게 저장을 멈춤
+            ready = false
+            setHead("되돌리는 중")
+            lifecycleScope.launch {
+                val err = withContext(Dispatchers.IO) { try { input().use { PadBackup.restore(this@CustomStudio, it) }; null } catch (e: Exception) { e.printStackTrace(); e.message ?: "알 수 없는 오류" } }
+                if (err == null) PadBackup.restart(this@CustomStudio) else {
+                    ready = true
+                    StaticStore.showShortMessage(this@CustomStudio, "되돌리지 못했어요: $err")
+                    redraw()
+                }
+            }
+        }
+
+    private fun backup(): kotlin.Unit = open({ "백업과 되돌리기" }) {
+        section("파일로")
+        row("백업 저장하기", "만든 캐릭터, 스테이지, 그림, 편성을 파일 하나로 저장해요", R.drawable.pad_bring) {
+            try { backupOut.launch(PadBackup.name()) } catch (_: android.content.ActivityNotFoundException) { shareBackup() }
+        }
+        row("백업 불러오기", "저장해 둔 파일로 되돌려요. 새 패드로 옮길 때도 써요", R.drawable.pad_folder) { pickFile { backupIn.launch("*/*") } }
+        section("자동 백업")
+        val all = PadBackup.list(this)
+        if (all.isEmpty()) row("아직 없어요", "공방을 열 때 여섯 시간에 한 번 저절로 만들어요")
+        all.forEach { f ->
+            row(java.text.SimpleDateFormat("M월 d일 HH:mm", Locale.KOREA).format(java.util.Date(f.lastModified())), "${f.length() / 1024 + 1}KB") { restore { f.inputStream() } }.text = "되돌리기"
+        }
+        row("지금 백업하기", "자동 백업 목록에 하나 더 만들어요", R.drawable.pad_plus) { busy("백업을 만드는 중") { PadBackup.auto(this, true); "백업했어요" } }
+    }
+
+    private fun help(): kotlin.Unit = open({ "처음이라면 여기부터" }) {
+        section("1. 캐릭터 만들기")
+        row("새 적 만들기를 눌러요", "멍뭉이처럼 바탕이 될 캐릭터를 골라요. 아군으로도 만들 수 있어요", R.drawable.pad_plus)
+        row("몸 편집하기를 열어요", "부위를 눌러 고르고 손가락으로 끌어요", R.drawable.pad_studio)
+        row("가져오기로 부위를 붙여요", "다른 캐릭터의 날개, 뿔, 팔을 동작까지 가져와요", R.drawable.pad_bring)
+        section("2. 동작 만들기")
+        row("동작 이름을 눌러 공격을 골라요", "아래 줄에서 프레임을 고르고, 동작 기록을 켜요", R.drawable.pad_rec)
+        row("부위를 움직이면 그 순간의 자세가 돼요", "프레임을 옮겨 가며 두세 번 하면 움직임이 이어져요. 빨간 선이 때리는 순간이에요", R.drawable.pad_play)
+        section("3. 강하게 만들기")
+        row("능력치와 특수능력을 정해요", "다른 캐릭터의 능력치를 가져와서 고치면 쉬워요", R.drawable.pad_effect)
+        row("바로 싸워 보기로 시험해요", "마음에 들 때까지 고치고 다시 싸워요", R.drawable.pad_battle)
+        section("4. 스테이지에서 만나기")
+        row("빠른 스테이지를 만들어요", "내가 만든 적도 넣을지 물어봐요", R.drawable.pad_castle)
+        row("만든 아군은 편성에 넣기를 눌러요", "보통 스테이지에서도 쓸 수 있어요", R.drawable.pad_lineup)
+        section("알아 두면 좋아요")
+        row("잘못 바꿨을 때", "몸 편집에서는 되돌리기를, 나머지는 백업과 되돌리기를 써요", R.drawable.pad_turnl)
+    }
+
     // ---- 내보내기
 
     private fun export() {
@@ -849,10 +1006,10 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun share(f: File) {
+    private fun share(f: File, title: String = "팩 보내기") {
         val uri = FileProvider.getUriForFile(this, "$packageName.provider", f)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/octet-stream")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_STREAM, uri), "팩 보내기"))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_STREAM, uri), title))
     }
 
     companion object {
