@@ -41,6 +41,7 @@ import common.pack.UserProfile
 import common.util.Data
 import common.util.anim.AnimCE
 import common.util.anim.AnimU
+import common.util.anim.PadMotion
 import common.util.lang.MultiLangCont
 import common.util.lang.ProcLang
 import common.util.pack.Background
@@ -65,7 +66,7 @@ class CustomStudio : PadScreen() {
     private class Page(val title: () -> String, var scroll: Int = 0, val build: () -> kotlin.Unit)
 
     /** 고르기 창의 한 칸 */
-    private class Pick(val name: String, val icon: () -> Bitmap?, val value: Any)
+    class Pick(val name: String, val icon: () -> Bitmap?, val value: Any)
 
     private val pages = ArrayList<Page>()
     private lateinit var pack: UserPack
@@ -171,7 +172,6 @@ class CustomStudio : PadScreen() {
             row(nameOf(e), "체력 ${d.hp}, 공격력 ${d.atks.sumOf { it.atk }}, 사거리 ${d.range}", iconOf(e)) { openEnemy(e) }.text = "편집"
         }
         row("새 적 만들기", "기존 적이나 아군을 골라 바꿔요", R.drawable.pad_plus) { chooseBase("어떤 캐릭터로 만들까요?") { makeEnemy(it) } }
-        row("새 몬스터 고르기", "바로 싸울 수 있는 새 몬스터 ${PadArt.MONSTERS.size}마리", R.drawable.pad_enemy) { chooseMonster() }
         row("픽셀로 새로 그리기", "점을 찍어 캐릭터를 처음부터 그려요", R.drawable.pad_studio) { drawNew() }
 
         section("아군")
@@ -200,45 +200,22 @@ class CustomStudio : PadScreen() {
         row("팩 내보내기", "파일로 만들어 PC판 BCU나 다른 기기로 보내요", R.drawable.pad_share) { export() }
     }
 
-    // ---- 새 몬스터와 빠른 스테이지
+    // ---- 그려서 만들기와 빠른 스테이지
 
-    private fun chooseMonster() = grid("새 몬스터 고르기", PadArt.MONSTERS.map { m ->
-        val b by lazy { PadArt.draw(m.art, 0.8f) }
-        Pick("${m.art.name}\n${m.info}", { b }, m)
-    }) { v ->
-        v as PadArt.Monster
-        dialog().setTitle(v.art.name).setItems(arrayOf("적으로 만들기", "아군으로 만들기")) { _, i -> addMonster(v, i == 1, 0, v.art.name) }.show()
-    }
-
-    /** 새 몬스터를 내 팩에 넣음. color가 0이 아니면 색을 입힘 */
-    private fun addMonster(m: PadArt.Monster, ally: Boolean, color: Int, name: String, drawn: Bitmap? = null) = guard {
+    /** 직접 그린 그림으로 새 캐릭터를 만듦 */
+    private fun addDrawn(b: Bitmap, ally: Boolean) = guard {
         val base = UserProfile.getBCData().enemies.get(0)
+        val name = "내가 그린 캐릭터"
         val e = if (ally) null else PadCustom.newEnemy(pack, base.de, base.anim, name, false)
         val u = if (ally) PadCustom.newUnit(pack, listOf(base.de), listOf(base.anim), listOf(name), null, false, null) else null
         val f = u?.forms?.get(0)
         val d = (e?.de ?: f!!.du) as CustomEntity
         val a = (e?.anim ?: f!!.anim) as AnimCE
         look(a).forget()
-        if (drawn == null) PadCustom.setPicture(d, a, FIBM.build(PadArt.draw(m.art, 1.5f, ally)), m.height)
-        else {
-            // 점이 흐려지지 않게 정수배로 키워서 저장
-            val k = maxOf(1, 256 / maxOf(drawn.width, drawn.height))
-            PadCustom.setPicture(d, a, FIBM.build(Bitmap.createScaledBitmap(drawn, drawn.width * k, drawn.height * k, false)), m.height)
-            look(a).setUnit(1, k)
-        }
-        d.hp = m.hp
-        d.speed = m.speed
-        d.range = m.range
-        d.atks[0].atk = m.atk
-        d.atks[0].range = m.area
-        val raw = rawTraits(d)
-        raw.clear()
-        if (!ally) UserProfile.getBCData().traits.get(m.trait)?.let { raw.add(it) }
-        else (0..8).forEach { k -> UserProfile.getBCData().traits.get(k)?.let { raw.add(it) } }
-        val i = procFields.indexOfFirst { it.name == m.proc }
-        if (i >= 0) PadCustom.enable(d, PadCustom.proc(d, 0, i), m.proc)
-        if (d is CustomEnemy) d.drop = m.hp / 10 else (d as CustomUnit).let { it.price = maxOf(50, m.hp / 8); it.resp = 150 }
-        if (color != 0) look(a).body(color)
+        // 점이 흐려지지 않게 정수배로 키워서 저장
+        val k = maxOf(1, 256 / maxOf(b.width, b.height))
+        PadCustom.setPicture(d, a, FIBM.build(Bitmap.createScaledBitmap(b, b.width * k, b.height * k, false)), 150)
+        look(a).setUnit(1, k)
         applied(d, a, f)
         save()
         if (e != null) openEnemy(e) else openUnit(u!!)
@@ -250,8 +227,7 @@ class CustomStudio : PadScreen() {
         dialog().setTitle("그림판 크기").setItems(sizes.map { "$it x $it 픽셀" }.toTypedArray()) { _, i ->
             PixelView.open(this, "새 캐릭터 그리기", Bitmap.createBitmap(sizes[i], sizes[i], Bitmap.Config.ARGB_8888), true) { b ->
                 dialog().setTitle("무엇으로 만들까요?").setItems(arrayOf("새 적 (오른쪽을 봐요)", "새 아군 (왼쪽을 봐요)")) { _, k ->
-                    val m = PadArt.MONSTERS[0]
-                    addMonster(PadArt.Monster(PadArt.Art("내 그림", 1, 1, ""), 150, m.hp, m.atk, m.speed, m.range, false, 9, "", ""), k == 1, 0, "내가 그린 캐릭터", b)
+                    addDrawn(b, k == 1)
                 }.show()
             }
         }.show()
@@ -270,6 +246,8 @@ class CustomStudio : PadScreen() {
 
     // ---- 모습 바꾸기
 
+    private fun animOf(d: CustomEntity): AnimCE = (pack.enemies.list.firstOrNull { it.de === d }?.anim ?: pack.units.list.flatMap { it.forms.toList() }.first { it.du === d }.anim) as AnimCE
+
     private fun look(a: AnimCE) = PadLook(this, a)
 
     /** 모습을 고친 뒤 저장하고 목록 그림도 새로 만듦 */
@@ -283,19 +261,25 @@ class CustomStudio : PadScreen() {
 
     private fun openBody(d: CustomEntity, a: AnimCE, f: Form?) = guard {
         closing = { applied(d, a, f) }
-        PadBody(this, a, f != null, { done -> onImage = done; imagePicker.launch("image/*") }, { askColor(it) },
-            { done -> grid("장식 고르기", PadArt.DECOS.map { x -> val b by lazy { PadArt.draw(x.art, 0.8f) }; Pick(x.art.name, { b }, x) }) { done(it as PadArt.Deco) } }
-        ) { guard { closing?.invoke(); closing = null; save(); redraw() } }.open()
+        var t = 0
+        val hits = d.atks.map { t += it.pre; t }
+        PadBody(this, a, f != null, hits) { guard { closing?.invoke(); closing = null; save(); redraw() } }.open()
     }
 
-    private fun openLook(d: CustomEntity, a: AnimCE, f: Form?): kotlin.Unit = open({ "모습 바꾸기" }) {
+    /** 사진 고르기 */
+    fun pickImage(done: (Bitmap) -> kotlin.Unit) {
+        onImage = done
+        imagePicker.launch("image/*")
+    }
+
+    private fun openLook(d: CustomEntity, a: AnimCE, f: Form?): kotlin.Unit = open({ "색과 크기" }) {
         val v = PadPreview(this, a)
         fun done() { applied(d, a, f); v.reload() }
         section("미리보기")
         addToCard(v, 220f)
 
         section("색")
-        row("몸 색 바꾸기", "하얀 부분이 고른 색이 돼요", R.drawable.pad_image) { askColor { guard { look(a).body(it); done() } } }
+        row("몸 색 바꾸기", "하얀 부분이 고른 색이 돼요", R.drawable.pad_fill) { askColor { guard { look(a).body(it); done() } } }
 
         section("몸 크기")
         number("전체 크기", "가로와 세로를 함께 바꿔요", { PadCustom.bodyScale(a, 9) }, 5, 2000, { "$it%" }) {
@@ -307,66 +291,18 @@ class CustomStudio : PadScreen() {
         }
         number("가로", "크게 하면 뚱뚱해져요", { PadCustom.bodyScale(a, 8) }, 5, 2000, { "$it%" }) { PadCustom.setBodyScale(a, 8, it); done() }
         number("세로", "크게 하면 길쭉해져요", { PadCustom.bodyScale(a, 9) }, 5, 2000, { "$it%" }) { PadCustom.setBodyScale(a, 9, it); done() }
+    }
 
-        section("꾸미기")
-        row("장식 붙이기", PadArt.DECOS.joinToString(", ") { it.art.name }, R.drawable.pad_plus) {
-            grid("장식 고르기", PadArt.DECOS.map { x -> val b by lazy { PadArt.draw(x.art, 0.8f) }; Pick(x.art.name, { b }, x) }) { x ->
-                guard {
-                    val i = look(a).deco(x as PadArt.Deco, f != null)
-                    done()
-                    openPart(d, a, f, i)
-                }
-            }
-        }
-
-        section("부위")
-        PadCustom.visibleParts(a).forEachIndexed { k, i ->
-            row(partName(a, i, k), if (a.mamodel.parts[i][11] == 0) "숨겨짐" else "크기, 자리, 색, 그림을 바꿔요", look(a).cut(i)) { openPart(d, a, f, i) }.text = "편집"
+    /** 진짜 캐릭터의 능력치를 그대로 가져옴 */
+    private fun takeStats(d: CustomEntity, a: AnimCE) = chooseBase("누구의 능력치를 가져올까요?") { src ->
+        val m = if (src is Enemy) src.de else (src as Form).du
+        val n = if (src is Enemy) nameOf(src) else nameOf(src as Form)
+        ask("$n 의 체력, 공격, 속성, 특수능력을 모두 가져올까요? 지금 능력치는 사라져요. 모습은 그대로예요.", "가져오기") {
+            guard { d.importData(m); PadCustom.refreshLimit(d, a); save(); redraw() }
         }
     }
 
-    private fun partName(a: AnimCE, i: Int, k: Int) = a.mamodel.strs0[i].takeIf { n -> PadArt.DECOS.any { it.art.name == n } } ?: "부위 ${k + 1}"
-
-    private fun openPart(d: CustomEntity, a: AnimCE, f: Form?, i: Int): kotlin.Unit =
-        open({ partName(a, i, PadCustom.visibleParts(a).indexOf(i)) }) {
-            val p = a.mamodel.parts[i]
-            val m = a.mamodel.ints
-            val v = PadPreview(this, a)
-            fun done() { applied(d, a, f); v.reload() }
-            section("미리보기")
-            addToCard(v, 220f)
-            section("이 부위")
-            number("크기", "", { Math.round(kotlin.math.abs(p[8]) * 100f / m[0]) }, 1, 2000, { "$it%" }) {
-                val k = it * m[0] / 100f
-                val r = if (p[8] == 0) 1f else kotlin.math.abs(p[9].toFloat() / p[8])
-                p[9] = Math.round(k * r) * (if (p[9] < 0) -1 else 1)
-                p[8] = Math.round(k) * (if (p[8] < 0) -1 else 1)
-                done()
-            }
-            number("좌우 자리", "클수록 오른쪽", { p[4] }, -3000, 3000) { p[4] = it; done() }
-            number("위아래 자리", "클수록 위쪽", { -p[5] }, -3000, 3000) { p[5] = -it; done() }
-            number("기울기", "", { p[10] * 360 / m[1] }, -360, 360, { "${it}도" }) { p[10] = it * m[1] / 360; done() }
-            number("앞뒤 순서", "클수록 앞에 보여요", { p[3] }, -1000, 1000) { p[3] = it; done() }
-            row("픽셀 편집", "점 하나씩 고쳐요", R.drawable.pad_studio) {
-                look(a).pixels(i)?.let { b -> PixelView.open(this, "픽셀 편집", b, false) { n -> guard { look(a).setPixels(i, n); done() } } }
-            }
-            row("색 바꾸기", "이 부위만 바뀌어요") { askColor { guard { look(a).part(i, it); done() } } }
-            row("내 그림으로 바꾸기", "이 부위 자리에 그림을 넣어요", R.drawable.pad_image) {
-                onImage = { b -> guard { look(a).replace(i, b); done() } }
-                imagePicker.launch("image/*")
-            }
-            if (PadArt.DECOS.any { it.art.name == a.mamodel.strs0[i] }) row("다른 부위에 붙이기", "머리나 몸을 골라요") {
-                val ps = PadCustom.visibleParts(a)
-                grid("붙일 부위", ps.withIndex().filter { it.value < i }.map { (k, x) -> Pick(partName(a, x, k), { look(a).cut(x) }, x) }) { x ->
-                    PadCustom.placeDeco(a, i, x as Int, PadArt.DECOS.first { it.art.name == a.mamodel.strs0[i] }.at, if (f != null) -1 else 1)
-                    done()
-                    redraw()
-                }
-            }
-            switch("숨기기", "", p[11] == 0) { PadCustom.hidePart(a, i, it); done() }
-        }
-
-    private fun askColor(done: (Int) -> kotlin.Unit) {
+    fun askColor(done: (Int) -> kotlin.Unit) {
         val all = listOf("원래 색" to 0) + PadArt.COLORS
         grid("색 고르기", all.map { (n, c) ->
             val b by lazy {
@@ -384,7 +320,7 @@ class CustomStudio : PadScreen() {
 
     // ---- 바탕 캐릭터 고르기
 
-    private fun chooseBase(title: String, done: (Any) -> kotlin.Unit) {
+    fun chooseBase(title: String, done: (Any) -> kotlin.Unit) {
         dialog().setTitle(title).setItems(arrayOf("적에서 고르기", "아군에서 고르기")) { _, i ->
             if (i == 0) chooseEnemy(done) else chooseForm(done)
         }.show()
@@ -397,7 +333,7 @@ class CustomStudio : PadScreen() {
         (pack.units.list + UserProfile.getBCData().units.list).flatMap { u -> u.forms.toList() }.map { f -> Pick(nameOf(f), { iconOf(f) }, f) }) { done(it as Form) }
 
     /** 검색할 수 있는 큰 그림 목록 */
-    private fun grid(title: String, all: List<Pick>, done: (Any) -> kotlin.Unit) {
+    fun grid(title: String, all: List<Pick>, done: (Any) -> kotlin.Unit) {
         val d = Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar)
         var shown = all
         val withIcon = all.isNotEmpty() && all.first().icon !== noIcon
@@ -611,8 +547,8 @@ class CustomStudio : PadScreen() {
     }
 
     private fun pictureRows(d: CustomEntity, a: AnimCE, f: Form?) {
-        row("몸 편집하기", "부위를 끌어서 옮기고, 픽셀로 그리고, 새 부위를 붙여요", R.drawable.pad_studio) { openBody(d, a, f) }
-        row("색, 크기, 장식", "숫자로 정확하게 바꿔요", R.drawable.pad_effect) { openLook(d, a, f) }
+        row("몸 편집하기", "진짜 캐릭터의 부위를 붙이고, 동작을 프레임마다 고쳐요", R.drawable.pad_studio) { openBody(d, a, f) }
+        row("색과 크기", "몸 전체의 색과 크기를 바꿔요", R.drawable.pad_fill) { openLook(d, a, f) }
         row("내 그림으로 바꾸기", "그림이나 사진 한 장이 캐릭터가 돼요. 배경이 투명한 PNG가 좋아요", R.drawable.pad_image) {
             onImage = { b ->
                 askNumber("캐릭터 키", 150, 30, 2000) { h ->
@@ -638,6 +574,7 @@ class CustomStudio : PadScreen() {
     }
 
     private fun stats(d: CustomEntity) {
+        row("다른 캐릭터 능력치 가져오기", "냥시뮬에 있는 적과 아군의 진짜 능력치예요", R.drawable.pad_dex) { takeStats(d, animOf(d)) }
         number("체력", "", { d.hp }, 1, Int.MAX_VALUE) { d.hp = it }
         number("이동 속도", "클수록 빨라요", { d.speed }, 0, 1000) { d.speed = it }
         number("넉백 횟수", "쓰러질 때까지 밀려나는 횟수", { d.hb }, 1, 100000) { d.hb = it }

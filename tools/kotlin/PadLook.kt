@@ -10,10 +10,12 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import com.mandarin.bcu.androidutil.fakeandroid.FIBM
 import common.util.anim.AnimCE
+import common.util.anim.AnimU
+import common.util.anim.PadMotion
 import org.json.JSONObject
 import java.io.File
 
-/** 캐릭터 그림의 색, 장식, 부위 그림. 원래 그림을 따로 보관해서 색을 여러 번 바꿔도 망가지지 않음 */
+/** 캐릭터 그림의 색과 부위 그림. 원래 그림을 따로 보관해서 색을 여러 번 바꿔도 망가지지 않음 */
 class PadLook(c: Context, private val a: AnimCE) {
     private val dir = File(c.filesDir, "looks").apply { mkdirs() }
     private val key = "${a.id.pack}_${a.id.id}".replace(Regex("[^A-Za-z0-9_-]"), "_")
@@ -63,10 +65,10 @@ class PadLook(c: Context, private val a: AnimCE) {
         apply(o, state().apply { put("body", color); remove("cuts") })
     }
 
-    fun part(i: Int, color: Int) {
+    fun part(cut: Int, color: Int) {
         val o = original()
         val st = state()
-        st.put("cuts", (st.optJSONObject("cuts") ?: JSONObject()).put(a.mamodel.parts[i][2].toString(), color))
+        st.put("cuts", (st.optJSONObject("cuts") ?: JSONObject()).put(cut.toString(), color))
         apply(o, st)
     }
 
@@ -82,7 +84,7 @@ class PadLook(c: Context, private val a: AnimCE) {
     }
 
     /** 큰 점으로 그린 그림은 점 하나가 여러 칸이므로 그 크기를 기억함 */
-    fun unit(i: Int) = state().optJSONObject("units")?.optInt(a.mamodel.parts[i][2].toString(), 1) ?: 1
+    fun unit(cut: Int) = state().optJSONObject("units")?.optInt(cut.toString(), 1) ?: 1
 
     fun setUnit(cut: Int, k: Int) {
         val st = state()
@@ -92,12 +94,11 @@ class PadLook(c: Context, private val a: AnimCE) {
     private fun resize(b: Bitmap, w: Int, h: Int) = Bitmap.createScaledBitmap(b, maxOf(1, w), maxOf(1, h), false)
 
     /** 부위의 점들. 화면에 보이는 색 그대로 */
-    fun pixels(i: Int): Bitmap? = cut(i)?.let { b -> unit(i).let { k -> if (k == 1) b else resize(b, b.width / k, b.height / k) } }
+    fun pixels(cut: Int): Bitmap? = cut(cut)?.let { b -> unit(cut).let { k -> if (k == 1) b else resize(b, b.width / k, b.height / k) } }
 
     /** 고친 점들을 원래 자리에 그대로 넣음 */
-    fun setPixels(i: Int, n: Bitmap) {
+    fun setPixels(cut: Int, n: Bitmap) {
         val o = original().copy(Bitmap.Config.ARGB_8888, true)
-        val cut = a.mamodel.parts[i][2]
         val r = rect(cut, o)
         val b = if (n.width == r.width() && n.height == r.height()) n else resize(n, r.width(), r.height())
         val px = IntArray(r.width() * r.height())
@@ -110,9 +111,8 @@ class PadLook(c: Context, private val a: AnimCE) {
     }
 
     /** 부위 자리에 다른 그림을 맞춰 넣음 */
-    fun replace(i: Int, img: Bitmap) {
+    fun replace(cut: Int, img: Bitmap) {
         val o = original().copy(Bitmap.Config.ARGB_8888, true)
-        val cut = a.mamodel.parts[i][2]
         val r = rect(cut, o)
         val c = Canvas(o)
         c.drawRect(r, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
@@ -128,12 +128,41 @@ class PadLook(c: Context, private val a: AnimCE) {
         apply(o, st)
     }
 
-    fun deco(d: PadArt.Deco, ally: Boolean) = attach(PadArt.draw(d.art, 1f, ally != (a.mamodel.parts[0][8] < 0)), d.art.name, PadCustom.mainPart(a), d.at, d.size, ally)
+    /** 다른 캐릭터의 그림 조각들을 시트 아래에 차곡차곡 넣음. 첫 조각의 그림 번호를 돌려줌 */
+    fun bring(src: AnimU<*>, cuts: IntArray): Int {
+        src.check()
+        val from = src.num.bimg() as Bitmap
+        val o = original()
+        val st = state()
+        if (!st.has("h")) st.put("h", o.height)
+        val rs = cuts.map { k -> src.imgcut.cuts[k].let { r -> Rect(r[0], r[1], r[0] + maxOf(1, r[2]), r[1] + maxOf(1, r[3])) }.apply { if (!intersect(0, 0, from.width, from.height)) set(0, 0, 1, 1) } }
+        val w = maxOf(o.width, rs.maxOf { it.width() } + 2)
+        var x = 0
+        var y = o.height + 2
+        var row = 0
+        val to = rs.map { r ->
+            if (x + r.width() > w) { x = 0; y += row + 2; row = 0 }
+            Rect(x, y, x + r.width(), y + r.height()).also { x += r.width() + 2; row = maxOf(row, r.height()) }
+        }
+        val n = Bitmap.createBitmap(w, y + row, Bitmap.Config.ARGB_8888)
+        val c = Canvas(n)
+        c.drawBitmap(o, 0f, 0f, null)
+        rs.forEachIndexed { k, r -> c.drawBitmap(from, r, to[k], null) }
+        keep(n)
+        json.writeText(st.toString())
+        a.setNum(FIBM.build(paint(n, st)))
+        val ic = a.imgcut
+        val first = ic.n
+        ic.cuts = ic.cuts + to.map { intArrayOf(it.left, it.top, it.width(), it.height()) }
+        ic.strs = ic.strs + cuts.map { k -> src.imgcut.strs.getOrElse(k) { "" } }
+        ic.n = ic.cuts.size
+        a.ICedited()
+        return first
+    }
 
     /** 둘러 그린 곳(mask)을 새 부위로 떼어냄. erase가 아니면 복사만 함 */
-    fun split(i: Int, mask: Bitmap, erase: Boolean, ally: Boolean): Int {
+    fun split(i: Int, cut: Int, mask: Bitmap, erase: Boolean, ally: Boolean): Int {
         val o = original().copy(Bitmap.Config.ARGB_8888, true)
-        val cut = a.mamodel.parts[i][2]
         val r = rect(cut, o)
         val w = r.width()
         val h = r.height()
@@ -153,12 +182,13 @@ class PadLook(c: Context, private val a: AnimCE) {
         }
         val n = attach(part, "떼어낸 부위", i, 1, 1f, ally)
         PadCustom.seat(a, n, i, box.left, box.top)
+        PadMotion.onlyWith(a, n, i, cut)
         val st = state()
         val c = a.mamodel.parts[n][2]
         val cuts = st.optJSONObject("cuts") ?: JSONObject()
         if (cuts.has(cut.toString())) st.put("cuts", cuts.put(c.toString(), cuts.getInt(cut.toString())))
         else st.put("own", (st.optJSONArray("own") ?: org.json.JSONArray()).put(c))
-        val k = unit(i)
+        val k = unit(cut)
         apply(original(), st)
         if (k > 1) setUnit(c, k)
         return n
@@ -185,10 +215,23 @@ class PadLook(c: Context, private val a: AnimCE) {
         return PadCustom.addDeco(a, FIBM.build(paint(n, st)), 0, o.height + 2, art.width, art.height, name, parent, at, size, if (ally) -1 else 1)
     }
 
-    /** 부위 하나의 그림 */
-    fun cut(i: Int): Bitmap? = try {
+    /** 그림 조각 하나 */
+    fun cut(cut: Int): Bitmap? = try {
         val b = sheet()
-        val r = rect(a.mamodel.parts[i][2], b)
+        val r = rect(cut, b)
         Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height())
     } catch (e: Exception) { null }
+
+    companion object {
+        /** 둘러 그린 곳만 잘라냄 */
+        fun crop(b: Bitmap, mask: Bitmap): Bitmap? {
+            val w = b.width
+            val h = b.height
+            val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+            val m = IntArray(w * h).also { mask.getPixels(it, 0, w, 0, 0, w, h) }
+            val r = Rect(w, h, 0, 0)
+            for (k in px.indices) if (m[k] ushr 24 > 0 && px[k] ushr 24 > 0) r.set(minOf(r.left, k % w), minOf(r.top, k / w), maxOf(r.right, k % w + 1), maxOf(r.bottom, k / w + 1)) else px[k] = 0
+            return if (r.left >= r.right) null else Bitmap.createBitmap(Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888), r.left, r.top, r.width(), r.height())
+        }
+    }
 }

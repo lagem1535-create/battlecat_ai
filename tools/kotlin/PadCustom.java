@@ -495,49 +495,8 @@ public final class PadCustom {
         n[3] = at == 2 ? lo - 1 : hi + 1;
     }
 
-    /** 장식은 맨 뒤에 붙으므로 마지막 것만 안전하게 지울 수 있어 투명하게 만들어 숨김 */
     public static void hidePart(AnimCE a, int i, boolean hide) {
         a.mamodel.parts[i][11] = hide ? 0 : a.mamodel.ints[2];
-    }
-
-    /** i 부위가 움직임 도중 그림을 바꾸는지 */
-    public static boolean swaps(AnimCE a, int i) {
-        for (MaAnim m : a.anims)
-            for (Part p : m.parts)
-                if (p.ints[0] == i && p.ints[1] == 2)
-                    for (int[] v : p.moves)
-                        if (v[1] != a.mamodel.parts[i][2])
-                            return true;
-        return false;
-    }
-
-    /** i 부위가 모든 동작에서 지금 그림만 쓰게 함. 대신 걷기에는 들썩임, 공격에는 앞으로 부딪히는 움직임을 넣음. dir: 앞쪽 방향 */
-    public static void freeze(AnimCE a, int i, int dir) {
-        if (a.mamodel.parts[0][8] < 0)
-            dir = -dir;
-        for (int k = 0; k < a.anims.length; k++) {
-            MaAnim m = a.anims[k];
-            List<Part> ls = new ArrayList<>();
-            int len = Math.max(8, m.max);
-            for (Part p : m.parts)
-                if (p.ints[0] != i || p.ints[1] != 2)
-                    ls.add(p);
-            if (k == 0)
-                ls.add(on(i, move(5, -1, 0, 0, 5, -4, 10, 0, 15, -4, 20, 0)));
-            if (k == 2) {
-                int[] c = a.imgcut.cuts[a.mamodel.parts[i][2]];
-                int far = Math.max(10, c[2] / 4) * dir;
-                ls.add(on(i, move(4, 1, 0, 0, len / 3, -far / 2, len / 2, far, len, 0)));
-            }
-            m.parts = ls.toArray(new Part[0]);
-            m.n = m.parts.length;
-            m.validate();
-        }
-    }
-
-    private static Part on(int i, Part p) {
-        p.ints[0] = i;
-        return p;
     }
 
     /** 돌리기와 크기의 중심을 그림 가운데로 옮김. 보이는 모습은 그대로. 관절처럼 돌아가는 부위는 건드리지 않음 */

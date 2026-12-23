@@ -146,7 +146,7 @@ class PadPreview(c: Context, private val src: common.util.anim.AnimU<*>) : View(
                 src.getEAnim(if (attack) AnimU.UType.ATK else AnimU.UType.WALK).also { anim = it }
             }
             val now = SystemClock.uptimeMillis()
-            if (now - last >= 33) { last = now; a.update(true) }
+            if (now - last >= 33 && hasWindowFocus()) { last = now; a.update(true) }
             cv.setCanvas(c)
             val cfg = common.CommonStatic.getConfig()
             val ref = cfg.ref

@@ -27,7 +27,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 
 /** 왼쪽은 그림, 오른쪽(세로 화면은 아래)은 도구가 있는 전체 화면 편집 창 */
-class PadEditor(private val s: PadScreen, title: String, canvas: View) : Dialog(s, if (PadPrefs.light(s)) android.R.style.Theme_DeviceDefault_Light_NoActionBar else android.R.style.Theme_DeviceDefault_NoActionBar) {
+class PadEditor(private val s: PadScreen, title: String, canvas: View, below: View? = null) : Dialog(s, if (PadPrefs.light(s)) android.R.style.Theme_DeviceDefault_Light_NoActionBar else android.R.style.Theme_DeviceDefault_NoActionBar) {
     private val panel = LinearLayout(s).apply { orientation = LinearLayout.VERTICAL; setPadding(s.px(12f), 0, s.px(12f), s.px(24f)) }
     private val bar = LinearLayout(s).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(s.px(16f), s.px(8f), s.px(16f), s.px(8f)) }
     private var grid: GridLayout? = null
@@ -35,7 +35,12 @@ class PadEditor(private val s: PadScreen, title: String, canvas: View) : Dialog(
     init {
         val wide = s.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val body = LinearLayout(s).apply { orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
-        body.addView(canvas, if (wide) LinearLayout.LayoutParams(0, MATCH, 1f) else LinearLayout.LayoutParams(MATCH, 0, 1.2f))
+        val left = if (below == null) canvas else LinearLayout(s).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(canvas, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            addView(below, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        body.addView(left, if (wide) LinearLayout.LayoutParams(0, MATCH, 1f) else LinearLayout.LayoutParams(MATCH, 0, 1.2f))
         val sc = ScrollView(s).apply { addView(panel) }
         body.addView(sc, if (wide) LinearLayout.LayoutParams(s.px(348f), MATCH) else LinearLayout.LayoutParams(MATCH, 0, 1f))
         bar.addView(s.text(title, 24f, s.attr(R.attr.TextPrimary), true), LinearLayout.LayoutParams(0, WRAP, 1f))

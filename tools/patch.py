@@ -16,10 +16,10 @@ for d,_,fs in os.walk(M+'java/com'):
         n=s.replace('/data/com.mandarin.bcu/','/data/%s/'%APP).replace('com.mandarin.bcu.provider',APP+'.provider')
         if n!=s: wr(p,n)
 sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
- ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".GachaScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
+ ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.2.0"'),('versionCode 1\n','versionCode 5\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.3.0"'),('versionCode 1\n','versionCode 6\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -71,7 +71,6 @@ s=s[:-1]+'''
         go(R.id.homebattle, MapList::class.java)
         go(R.id.homelineup, LineUpScreen::class.java)
         go(R.id.homestudio, CustomStudio::class.java)
-        go(R.id.homegacha, GachaScreen::class.java)
         go(R.id.homedex, DexScreen::class.java)
         go(R.id.titleoption, PadSettings::class.java)
         val title = findViewById<View>(R.id.hometitle)
@@ -329,12 +328,11 @@ IC={
 'plus':'M12 5 V19 M5 12 H19','share':'M12 15 V4 M7.5 8 L12 3.5 L16.5 8 M5 12 V20 H19 V12','studio':'M4 20 L5 16 L16 5 L19 8 L8 19 Z M14 7 L17 10 M13 20 H20','more':'M5 11 A1 1 0 1 1 4.99 11 Z M12 11 A1 1 0 1 1 11.99 11 Z M19 11 A1 1 0 1 1 18.99 11 Z',
 'back':'M15 5 L8 12 L15 19',
 'dex':'M4 5 C8 3 10 4 12 6 C14 4 16 3 20 5 V19 C16 17 14 18 12 20 C10 18 8 17 4 19 Z M12 6 V20',
-'gacha':'M6 7 V3 L10 5 H14 L18 3 V7 M5 7 H19 V21 H5 Z M8 10 H16 V14 H8 Z M9 18 H15',
 'cut':'M8 8 L20 18 M8 16 L20 6 M6 4 A2.500 2.500 0 1 0 6.010 4 Z M6 15 A2.500 2.500 0 1 0 6.010 15 Z','erase':'M9 19 L3.5 13.5 L13 4 L20 11 L12 19 Z M8 9 L15 16 M9 19 H20','fill':'M11 3 L19 11 L11 19 L4 12 Z M4 12 H18 M21 15 C22.5 18 22 20 21 20 C20 20 19.500 18 21 15 Z',
 'pick':'M13 6 L18 11 M15 9 L6 18 L4 20 L5 16 L13 7 M15 8 L18 4 L20 6 L17 9','line':'M5 19 L19 5','box':'M4 5 H20 V19 H4 Z','mirror':'M12 3 V21 M9 7 L3 17 H9 Z M15 7 L21 17 H15 Z',
 'left':'M20 12 H5 M11 6 L5 12 L11 18','right':'M4 12 H19 M13 6 L19 12 L13 18','up':'M12 20 V5 M6 11 L12 5 L18 11','down':'M12 4 V19 M6 13 L12 19 L18 13',
 'trash':'M4 7 H20 M9 7 V4 H15 V7 M6 7 L7 20 H17 L18 7 M10 11 V16 M14 11 V16','minus':'M5 12 H19','wide':'M3 12 H21 M7 8 L3 12 L7 16 M17 8 L21 12 L17 16','tall':'M12 3 V21 M8 7 L12 3 L16 7 M8 17 L12 21 L16 17',
-'turnl':'M5 5 V10 H10 M5 10 A8 8 0 1 1 4.500 14','turnr':'M19 5 V10 H14 M19 10 A8 8 0 1 0 19.500 14','front':'M4 4 H15 V15 H4 Z M18 9 H20 V20 H9 V18','rear':'M9 9 H20 V20 H9 Z M6 15 H4 V4 H15 V6','play':'M7 4 L19 12 L7 20 Z'}
+'turnl':'M5 5 V10 H10 M5 10 A8 8 0 1 1 4.500 14','turnr':'M19 5 V10 H14 M19 10 A8 8 0 1 0 19.500 14','front':'M4 4 H15 V15 H4 Z M18 9 H20 V20 H9 V18','rear':'M9 9 H20 V20 H9 Z M6 15 H4 V4 H15 V6','pause':'M8 5 V19 M16 5 V19','rec':'M12 5 A7 7 0 1 0 12.010 5 Z M12 10 A2 2 0 1 0 12.010 10 Z','bring':'M12 3 V14 M7 9.500 L12 14.500 L17 9.500 M4 15 V20 H20 V15','joint':'M7 7 A3 3 0 1 0 7.010 7 Z M17 11 A3 3 0 1 0 17.010 11 Z M9.500 11 L14.500 13','number':'M9 4 L7 20 M17 4 L15 20 M4 9 H20 M4 15 H20','play':'M7 4 L19 12 L7 20 Z'}
 for k,d in IC.items():
     if k in('settings','back'): col='?attr/TextPrimary'
     else: col='#FFFFFFFF'
@@ -386,7 +384,7 @@ def hb(i,txt,icon,col,big):
             </LinearLayout>
 """%(i,hh,mg,col,txt,im,ms if icon else '0dp',txt,ts)
 def rowx(x): return '        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">\n'+x+'        </LinearLayout>\n'
-B=[hb('homebattle','pad_battle','pad_battle','yellow',True),hb('homelineup','main_equip','pad_lineup','blue',True),hb('homestudio','pad_studio','pad_studio','orange',True),hb('homegacha','pad_gacha','pad_gacha','pink',True),hb('homedex','pad_dex','pad_dex','green',True)]
+B=[hb('homebattle','pad_battle','pad_battle','yellow',True),hb('homelineup','main_equip','pad_lineup','blue',True),hb('homestudio','pad_studio','pad_studio','orange',True),hb('homedex','pad_dex','pad_dex','green',True)]
 S=[hb('homeunit','main_unitinfo','pad_cat','white',False),hb('homeenemy','main_enemy_info','pad_enemy','white',False),hb('homepack','main_packs','pad_pack','white',False),hb('homepad','pad_settings','pad_gamepad','white',False),hb('homemore','pad_more','pad_more','white',False)]
 big=lambda x:x.replace('android:textSize="23sp"','android:textSize="30sp"')
 T=rowx(big(hb('titlestart','pad_start',None,'yellow',True)))+rowx(big(hb('titleoption','pad_option',None,'yellow',True)))
@@ -424,7 +422,7 @@ wr(M+'res/layout/activity_main.xml',home("""    <ScrollView android:layout_width
 %s      </LinearLayout>
     </ScrollView>
 """%''.join(rowx(b) for b in B)+BOT%rowx(''.join(S))))
-wr(M+'res/layout-port/activity_main.xml',home(BOT%(rowx(B[0])+rowx(B[1]+B[2])+rowx(B[3]+B[4])+rowx(''.join(S[:3]))+rowx(''.join(S[3:])))))
+wr(M+'res/layout-port/activity_main.xml',home(BOT%(rowx(B[0])+rowx(B[1]+B[2])+rowx(B[3])+rowx(''.join(S[:3]))+rowx(''.join(S[3:])))))
 wr(M+'res/layout/activity_pad_settings.xml',screen(ib%('padback','pad_back','pad_back')+tv%'pad_settings','16dp','''        <LinearLayout android:id="@+id/padlist" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:paddingHorizontal="24dp" />
 '''))
@@ -440,9 +438,11 @@ s=s.replace('</resources>','''    <style name="PadButton" parent="Widget.AppComp
     </style>
 </resources>''')
 wr(p,s)
-ST=dict(pad_start='게임 스타트',pad_option='옵션',pad_gacha='뽑기',pad_dex='내 도감',pad_studio='커스텀 공방',pad_more='더보기',pad_battle='전투 시작',pad_battle_sub='스테이지를 골라 전투해요',pad_equip_sub='고양이 편성과 레벨을 정해요',pad_unit_sub='고양이 능력치와 움직임',pad_enemy_sub='적 능력치와 움직임',pad_pack_sub='커스텀 적과 스테이지 팩',
+ST=dict(pad_start='게임 스타트',pad_option='옵션',pad_dex='도감',pad_studio='커스텀 공방',pad_more='더보기',pad_battle='전투 시작',pad_battle_sub='스테이지를 골라 전투해요',pad_equip_sub='고양이 편성과 레벨을 정해요',pad_unit_sub='고양이 능력치와 움직임',pad_enemy_sub='적 능력치와 움직임',pad_pack_sub='커스텀 적과 스테이지 팩',
 pad_settings='패드 설정',pad_settings_sub='게임패드 버튼, 화면, 전투 속도',pad_medal_sub='메달 조건 보기',pad_bg_sub='전투 배경 보기',pad_castle_sub='성 그림 보기',pad_music_sub='배경 음악 듣기',pad_effect_sub='공격 효과 보기',pad_asset_sub='게임 자료 파일 보기',pad_general='일반 설정',pad_back='뒤로')
 x=''.join('    <string name="%s">%s</string>\n'%kv for kv in ST.items())
 wr(M+'res/values/pad_strings.xml','<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">\n'+x+'</resources>\n')
 E=os.path.dirname(os.path.abspath(__file__))+'/kotlin/'
 for f in os.listdir(E): wr(J+f,rd(E+f))
+G=os.path.dirname(os.path.abspath(__file__))+'/engine/'
+for f in os.listdir(G): wr(M+'java/common/util/anim/'+f,rd(G+f))
