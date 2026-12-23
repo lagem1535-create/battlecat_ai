@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 
 /** 패드용 화면의 공통 부품: 제목 줄, 카드, 스위치, 슬라이더, 숫자 입력 */
 abstract class PadScreen : AppCompatActivity() {
-    protected lateinit var list: LinearLayout
+    lateinit var list: LinearLayout
     private lateinit var card: LinearLayout
     val orange get() = ContextCompat.getColor(this, R.color.pad_orange)
 
@@ -50,6 +50,7 @@ abstract class PadScreen : AppCompatActivity() {
                         StaticStore.LUread = true
                         PadPrefs.ensureSavedLineup(this@PadScreen)
                     }
+                    PadPrefs.useLineup(this@PadScreen)
                     if (this@PadScreen is CustomStudio) PadBackup.auto(this@PadScreen)
                     PadCustom.pack()
                 }
@@ -80,7 +81,7 @@ abstract class PadScreen : AppCompatActivity() {
 
     protected abstract fun goBack()
 
-    protected fun setHead(s: String) {
+    fun setHead(s: String) {
         findViewById<TextView>(R.id.padtitle).text = s
     }
 
@@ -95,11 +96,11 @@ abstract class PadScreen : AppCompatActivity() {
         setTextColor(color)
     }
 
-    protected fun addToCard(v: View, dp: Float) {
-        card.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(dp)))
+    fun addToCard(v: View, dp: Float?) {
+        card.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp?.let { px(it) } ?: ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    protected fun section(title: String) {
+    fun section(title: String) {
         list.addView(text(title, 16f, orange, true).apply { setPadding(px(8f), px(24f), 0, px(8f)) })
         card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -110,7 +111,7 @@ abstract class PadScreen : AppCompatActivity() {
     }
 
     /** 왼쪽에 이름과 설명, 오른쪽에 값이 있는 한 줄 */
-    protected fun base(title: String, sub: String, icon: Any? = null) = LinearLayout(this).apply {
+    fun base(title: String, sub: String, icon: Any? = null) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = px(72f)
         setPadding(px(20f), px(10f), px(20f), px(10f))
@@ -136,7 +137,7 @@ abstract class PadScreen : AppCompatActivity() {
         card.addView(this)
     }
 
-    protected fun row(title: String, sub: String, icon: Any? = null, click: (() -> Unit)? = null): TextView {
+    fun row(title: String, sub: String, icon: Any? = null, click: (() -> Unit)? = null): TextView {
         val v = text("", 18f, orange, true)
         v.setPadding(px(16f), 0, 0, 0)
         base(title, sub, icon).apply {
@@ -146,7 +147,7 @@ abstract class PadScreen : AppCompatActivity() {
         return v
     }
 
-    protected fun switch(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
+    fun switch(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
         val s = SwitchCompat(this).apply {
             isChecked = on
             thumbTintList = ColorStateList.valueOf(orange)

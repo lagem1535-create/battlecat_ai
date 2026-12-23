@@ -60,6 +60,9 @@ class PadLook(c: Context, private val a: AnimCE) {
         a.setNum(FIBM.build(paint(o, st)))
     }
 
+    /** 지금 입힌 몸 색. 없으면 0 */
+    val color get() = state().optInt("body", 0)
+
     fun body(color: Int) {
         val o = original()
         apply(o, state().apply { put("body", color); remove("cuts") })

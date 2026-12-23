@@ -19,7 +19,7 @@ class PadPrefs(context: Context) {
 
     val homeCats get() = sp.getBoolean("homeCats", true)
     val pixelBattle get() = sp.getBoolean("pixelBattle", false)
-    val pixelSize get() = sp.getInt("pixelSize", 3)
+    val pixelSize get() = sp.getInt("pixelSize", 2)
     val homeBg get() = sp.getInt("homeBg", 0)
     val buttonDp get() = sp.getInt("buttonDp", 64)
     val startSpeed get() = sp.getInt("startSpeed", 0)
@@ -62,6 +62,21 @@ class PadPrefs(context: Context) {
             c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE)
                 .edit().putInt("equip_set", 1).putInt("equip_lu", 0).commit()
             return true
+        }
+
+        /** 편성 화면에서 고른 편성을 지금 편성으로 씀 */
+        fun useLineup(c: Context) {
+            val sp = c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE)
+            val b = common.battle.BasisSet.list().getOrNull(sp.getInt("equip_set", 0)) ?: return
+            common.battle.BasisSet.setCurrent(b)
+            b.lb.getOrNull(sp.getInt("equip_lu", 0))?.let { b.sele = it }
+        }
+
+        /** 지금 편성을 편성 화면과 전투 준비 화면에서도 고른 것으로 함 */
+        fun keepLineup(c: Context) {
+            val b = common.battle.BasisSet.current()
+            c.getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, Context.MODE_PRIVATE)
+                .edit().putInt("equip_set", common.battle.BasisSet.list().indexOf(b).coerceAtLeast(0)).putInt("equip_lu", b.lb.indexOf(b.sele).coerceAtLeast(0)).commit()
         }
 
         fun keyName(code: Int): String = when (code) {

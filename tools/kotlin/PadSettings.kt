@@ -33,7 +33,7 @@ class PadSettings : PadScreen() {
         section("다른 설정")
         row("일반 설정", "언어, 소리, 전투 화면 같은 BCU 설정", R.drawable.pad_settings) { startActivity(Intent(this, ConfigScreen::class.java)); finish() }
 
-        row("AI 연결", "로컬 클로드 모델이나 API를 연결해요. 지금은 연결만 돼요", R.drawable.pad_link) { startActivity(Intent(this, PadAiScreen::class.java)) }
+        row("AI 연결", "로컬 클로드 모델이나 API를 연결해요", R.drawable.pad_link) { startActivity(Intent(this, PadAiScreen::class.java)) }
 
         section("첫 화면")
         toggle("움직이는 고양이", "편성한 고양이가 첫 화면에서 걸어 다녀요", "homeCats", true)
@@ -41,7 +41,7 @@ class PadSettings : PadScreen() {
 
         section("전투")
         toggle("전투를 픽셀로 보기", "캐릭터와 배경을 큰 점으로 그려요. 버튼과 글자는 그대로예요", "pixelBattle", false)
-        slider("픽셀 크기", "클수록 점이 커져요", "pixelSize", 3, 2, 6, "")
+        slider("픽셀 크기", "클수록 점이 커져요", "pixelSize", 2, 1, 6, "")
         slider("전투 버튼 크기", "속도와 일시정지 버튼 크기", "buttonDp", 64, 40, 96, "dp")
         switch("공격 범위 선 보기", "전투에서 사거리와 맞는 범위를 선으로 보여요", getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, MODE_PRIVATE).getBoolean("Axis", false)) {
             getSharedPreferences(com.mandarin.bcu.androidutil.StaticStore.CONFIG, MODE_PRIVATE).edit().putBoolean("Axis", it).apply()

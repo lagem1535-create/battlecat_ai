@@ -19,7 +19,7 @@ sub(M+'AndroidManifest.xml',('com.mandarin.bcu.provider',APP+'.provider'),
  ('        <activity android:name=".MainActivity" />','        <activity android:name=".MainActivity" />\n        <activity android:name=".PadSettings" />\n        <activity android:name=".PadAiScreen" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" />\n        <activity android:name=".DexScreen" />\n        <activity android:name=".CustomStudio" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation" android:windowSoftInputMode="adjustResize" />'),
  ('    <uses-permission android:name="android.permission.GET_ACCOUNTS" />\n',''),
  ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n','    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:name="android.hardware.gamepad" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'))
-sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.5.0"'),('versionCode 1\n','versionCode 8\n'),
+sub(R+'/app/build.gradle',('applicationId "com.mandarin.bcu"','applicationId "%s"'%APP),('versionName "0.18.13"','versionName "1.6.0"'),('versionCode 1\n','versionCode 9\n'),
  ("    implementation 'com.google.apis:google-api-services-drive:v3-rev20230815-2.0.0'\n",''))
 # 서명 키는 환경 변수로만 받음 (저장소에 올리지 않음)
 sub(R+'/app/build.gradle',('    compileSdkVersion 34\n','''    signingConfigs {
@@ -260,6 +260,28 @@ sub(J+'BattlePrepare.kt',
         lp.bottomToBottom = R.id.toolbar10
         lp.endToEnd = R.id.toolbar10
         (bar.parent as ViewGroup).addView(b, lp)
+        b.id = View.generateViewId()
+        // AI 공략 버튼은 배율 버튼 왼쪽에 붙임
+        val g = Button(this)
+        g.text = "AI 공략"
+        g.isAllCaps = false
+        g.minHeight = 0
+        g.minimumHeight = 0
+        g.setTextColor(0xFF1B1B1B.toInt())
+        g.setBackgroundResource(R.drawable.pad_btn_white)
+        g.setPadding(StaticStore.dptopx(18f, this), 0, StaticStore.dptopx(18f, this), StaticStore.dptopx(6f, this))
+        g.elevation = b.elevation
+        val gp = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0)
+        gp.topToTop = R.id.toolbar10
+        gp.bottomToBottom = R.id.toolbar10
+        gp.endToStart = b.id
+        gp.marginEnd = StaticStore.dptopx(8f, this)
+        (bar.parent as ViewGroup).addView(g, gp)
+        g.setOnClickListener {
+            startActivity(Intent(this, CustomStudio::class.java).putExtra("guide", intent.getStringExtra("Data")).putExtra("star", findViewById<android.widget.Spinner>(R.id.battlestar)?.selectedItemPosition?.coerceAtLeast(0) ?: 0))
+            // 공략에서 편성을 바꿀 수 있으므로, 돌아올 때 새로 열게 함
+            finish()
+        }
         b.setOnClickListener {
             fun field(now: Int) = android.widget.EditText(this).apply {
                 inputType = android.text.InputType.TYPE_CLASS_NUMBER

@@ -100,7 +100,8 @@ object PadArt {
     /** 지금 모습을 잘라낸 그림. 목록과 출격 칸 그림에 씀 */
     fun portrait(a: AnimU<*>): Bitmap? {
         val f = bounds(a) ?: return null
-        val s = (440f / maxOf(f.height(), f.width())).coerceAtMost(2f)
+        // 한쪽으로 치우친 큰 캐릭터도 판 밖으로 잘리지 않게 함
+        val s = minOf(440f / maxOf(f.height(), f.width()), 280f / maxOf(-f.left, f.right, 1f), 480f / maxOf(-f.top, 1f)).coerceAtMost(2f)
         val b = shot(a, s) ?: return null
         val r = opaque(b) ?: return null
         return Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height())

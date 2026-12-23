@@ -77,17 +77,35 @@ class PadAi(c: Context) {
     }
 
     /** 한 번 묻고 답을 받음. 화면 스레드에서 부르면 안 됨 */
-    fun send(prompt: String, max: Int): String {
-        val body = JSONObject().put("model", model).put("max_tokens", max)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-        return if (kind == Kind.OPENAI) {
-            val r = call("/v1/chat/completions", body)
-            val m = r.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message") ?: throw Failed("답의 형식이 달라요. 연결 종류를 바꿔 보세요")
+    fun send(prompt: String, max: Int) = chat("", listOf(prompt), max)
+
+    /** talk는 내 말과 AI의 답을 번갈아 담은 것. 마지막은 내 말 */
+    fun chat(system: String, talk: List<String>, max: Int): String {
+        val open = kind == Kind.OPENAI
+        val ms = JSONArray()
+        if (open && system.isNotEmpty()) ms.put(JSONObject().put("role", "system").put("content", system))
+        talk.forEachIndexed { i, t -> ms.put(JSONObject().put("role", if (i % 2 == 0) "user" else "assistant").put("content", t)) }
+        val body = JSONObject().put("model", model).put("max_tokens", max).put("messages", ms)
+        if (!open && system.isNotEmpty()) body.put("system", system)
+        val bad = "답의 형식이 달라요. 연결 종류를 바꿔 보세요"
+        val s = if (open) {
+            val m = call("/v1/chat/completions", body).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message") ?: throw Failed(bad)
             if (m.isNull("content")) "" else m.optString("content")
         } else {
-            val a = call("/v1/messages", body).optJSONArray("content") ?: throw Failed("답의 형식이 달라요. 연결 종류를 바꿔 보세요")
+            val a = call("/v1/messages", body).optJSONArray("content") ?: throw Failed(bad)
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") }
-        }.trim()
+        }
+        // 로컬 모델이 속으로 한 생각은 뺌
+        return s.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+    }
+
+    @Volatile private var live: HttpURLConnection? = null
+    @Volatile private var stopped = false
+
+    /** 기다리던 답을 그만 받음 */
+    fun stop() {
+        stopped = true
+        Thread { live?.disconnect() }.start()
     }
 
     private fun call(path: String, body: JSONObject?): JSONObject {
@@ -95,10 +113,12 @@ class PadAi(c: Context) {
         if (b.isEmpty()) throw Failed("주소를 먼저 넣어 주세요")
         val u = URL(b + path)
         if (u.protocol != "https" && !isLocal(u.host)) throw Failed("집 밖의 주소는 https로 시작해야 해요")
+        if (stopped) throw Failed("그만뒀어요")
         val c = u.openConnection() as HttpURLConnection
+        live = c
         try {
             c.connectTimeout = 10_000
-            c.readTimeout = 120_000
+            c.readTimeout = 300_000
             // 키가 다른 곳으로 넘어가지 않게 함
             c.instanceFollowRedirects = false
             c.setRequestProperty("Accept", "application/json")
@@ -248,7 +268,8 @@ class PadAiScreen : PadScreen() {
         row("USB 케이블로", "컴퓨터에서 adb reverse tcp:8787 tcp:8787 을 실행하면 127.0.0.1:8787 주소를 그대로 쓸 수 있어요")
 
         section("알아 두세요")
-        row("지금은 연결만 돼요", "AI가 캐릭터를 만드는 기능은 아직 없어요")
+        row("커스텀 공방에서 써요", "AI로 만들기, 고치기, 어려운 맵 공략이 있어요", R.drawable.pad_studio)
+        row("AI에게 보내는 것", "부탁한 말, 만든 캐릭터와 스테이지의 코드, 편성, 게임 자료만 보내요. Claude API는 쓴 만큼 요금이 나와요")
         row("주소와 키는 이 패드에만 있어요", "잠가서 저장하고, 백업 파일과 내보낸 팩에는 넣지 않아요")
     }
 

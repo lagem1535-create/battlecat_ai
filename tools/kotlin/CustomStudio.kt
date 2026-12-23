@@ -63,13 +63,13 @@ import java.util.Locale
 
 /** 커스텀 공방: 적, 아군, 스테이지를 패드에서 만들고 고침 */
 class CustomStudio : PadScreen() {
-    private class Page(val title: () -> String, var scroll: Int = 0, val build: () -> kotlin.Unit)
+    internal class Page(val title: () -> String, var scroll: Int = 0, val build: () -> kotlin.Unit)
 
     /** 고르기 창의 한 칸 */
     class Pick(val name: String, val icon: () -> Bitmap?, val value: Any)
 
-    private val pages = ArrayList<Page>()
-    private lateinit var pack: UserPack
+    internal val pages = ArrayList<Page>()
+    internal lateinit var pack: UserPack
     private var ready = false
     private var onImage: ((Bitmap) -> kotlin.Unit)? = null
 
@@ -91,6 +91,11 @@ class CustomStudio : PadScreen() {
         loadGame { p ->
             pack = p
             ready = true
+            PadCode.names = object : PadCode.Names {
+                override fun proc(i: Int) = procName(i)
+                override fun field(i: Int, path: String) = label(i, path, path.substringAfterLast('.')).first
+                override fun tip(i: Int) = this@CustomStudio.tip(i)
+            }
             open({ "커스텀 공방" }) { home() }
             jump()
         }
@@ -98,6 +103,10 @@ class CustomStudio : PadScreen() {
 
     /** 도감에서 넘어온 캐릭터를 바로 엶. open: 내 캐릭터 고치기, base: 이 캐릭터로 새로 만들기 */
     private fun jump() {
+        intent.getStringExtra("guide")?.let { x ->
+            val s = StaticStore.transformIdentifier<Stage>(x)?.get()
+            if (s != null) maker.guide(s, intent.getIntExtra("star", 0))
+        }
         PadDex.find(intent.getStringExtra("open"))?.let { if (it.value is Enemy) openEnemy(it.value) else openUnit((it.value as Form).unit) }
         PadDex.find(intent.getStringExtra("base"))?.let { d ->
             dialog().setTitle("무엇으로 만들까요?").setItems(arrayOf("새 적", "새 아군")) { _, i -> if (i == 0) makeEnemy(d.value) else makeUnit(d.value) }.show()
@@ -116,7 +125,7 @@ class CustomStudio : PadScreen() {
         super.onPause()
     }
 
-    private fun save() {
+    internal fun save() {
         if (!ready) return
         PadCustom.save()
         if (pack.mc.maps.list.isNotEmpty() && !StaticStore.mapcode.contains(pack.sid))
@@ -127,13 +136,13 @@ class CustomStudio : PadScreen() {
 
     private val scroller get() = list.parent as ScrollView
 
-    private fun open(title: () -> String, build: () -> kotlin.Unit) {
+    internal fun open(title: () -> String, build: () -> kotlin.Unit) {
         pages.lastOrNull()?.scroll = scroller.scrollY
         pages.add(Page(title, 0, build))
         redraw(0)
     }
 
-    private fun redraw(y: Int = scroller.scrollY) {
+    internal fun redraw(y: Int = scroller.scrollY) {
         val p = pages.last()
         list.removeAllViews()
         setHead(p.title())
@@ -153,23 +162,28 @@ class CustomStudio : PadScreen() {
 
     // ---- 이름과 그림
 
-    private fun nameOf(e: Enemy) = (MultiLangCont.get(e) ?: e.names.toString()).ifBlank { "적 ${Data.trio(e.id.id)}" }
-    private fun nameOf(f: Form) = (MultiLangCont.get(f) ?: f.names.toString()).ifBlank { "아군 ${Data.trio(f.uid.id)}-${f.fid + 1}" }
-    private fun nameOf(s: Stage) = (MultiLangCont.get(s) ?: s.names.toString()).ifBlank { "스테이지 ${s.id.id}" }
-    private fun nameOf(s: StageMap) = (MultiLangCont.get(s) ?: s.names.toString()).ifBlank { "맵 ${s.id.id}" }
+    internal fun nameOf(e: Enemy) = (MultiLangCont.get(e) ?: e.names.toString()).ifBlank { "적 ${Data.trio(e.id.id)}" }
+    internal fun nameOf(f: Form) = (MultiLangCont.get(f) ?: f.names.toString()).ifBlank { "아군 ${Data.trio(f.uid.id)}-${f.fid + 1}" }
+    internal fun nameOf(s: Stage) = (MultiLangCont.get(s) ?: s.names.toString()).ifBlank { "스테이지 ${s.id.id}" }
+    internal fun nameOf(s: StageMap) = (MultiLangCont.get(s) ?: s.names.toString()).ifBlank { "맵 ${s.id.id}" }
 
     private fun bmp(v: common.system.VImg?): Bitmap? = try {
         (v?.img?.bimg() as? Bitmap)?.takeIf { !it.isRecycled }
     } catch (e: Exception) { null }
 
-    private fun iconOf(e: Enemy) = bmp(e.anim?.edi)
-    private fun iconOf(f: Form) = bmp(f.anim?.uni)
+    internal fun iconOf(e: Enemy) = bmp(e.anim?.edi)
+    internal fun iconOf(f: Form) = bmp(f.anim?.uni)
 
     private fun frames(n: Int) = "${n}프레임 (${String.format(Locale.US, "%.1f", n / 30f)}초)"
 
     // ---- 첫 화면
 
+    internal val maker by lazy { PadMaker(this) }
+
     private fun home() {
+        section("AI 도우미")
+        maker.homeRows()
+
         section("도움말")
         row("처음이라면 여기부터", "만들기부터 전투까지 순서대로 알려 줘요", R.drawable.pad_dex) { help() }
 
@@ -256,10 +270,10 @@ class CustomStudio : PadScreen() {
 
     private fun animOf(d: CustomEntity): AnimCE = (pack.enemies.list.firstOrNull { it.de === d }?.anim ?: pack.units.list.flatMap { it.forms.toList() }.first { it.du === d }.anim) as AnimCE
 
-    private fun look(a: AnimCE) = PadLook(this, a)
+    internal fun look(a: AnimCE) = PadLook(this, a)
 
     /** 모습을 고친 뒤 저장하고 목록 그림도 새로 만듦 */
-    private fun applied(d: CustomEntity, a: AnimCE, f: Form?) {
+    internal fun applied(d: CustomEntity, a: AnimCE, f: Form?) {
         PadCustom.lookSaved(d, a)
         val b = PadArt.portrait(a) ?: return
         PadCustom.setIcon(a, if (f != null) FIBM.build(deployIcon(b)) else null, FIBM.build(thumb(b, 85, 32)))
@@ -427,7 +441,7 @@ class CustomStudio : PadScreen() {
 
     // ---- 만들기
 
-    private fun guard(what: () -> kotlin.Unit) {
+    internal fun guard(what: () -> kotlin.Unit) {
         try { what() } catch (e: Exception) {
             e.printStackTrace()
             StaticStore.showShortMessage(this, "만들지 못했어요: ${e.message}")
@@ -435,28 +449,40 @@ class CustomStudio : PadScreen() {
     }
 
     private fun makeEnemy(src: Any): kotlin.Unit = guard {
-        val e = if (src is Enemy) PadCustom.newEnemy(pack, src.de, src.anim, "나만의 ${nameOf(src)}", false)
-        else (src as Form).let { PadCustom.newEnemy(pack, it.du, it.anim, "나만의 ${nameOf(it)}", true) }
-        look(e.anim as AnimCE).forget()
-        if (iconOf(e) == null) thumb((src as? Form)?.let { iconOf(it) }, 85, 32)?.let { PadCustom.setIcon(e.anim as AnimCE, null, FIBM.build(it)) }
+        val e = newEnemy(src)
         save()
         openEnemy(e)
     }
 
+    /** 적이나 아군을 바탕으로 새 적을 만듦 */
+    internal fun newEnemy(src: Any): Enemy {
+        val e = if (src is Enemy) PadCustom.newEnemy(pack, src.de, src.anim, "나만의 ${nameOf(src)}", false)
+        else (src as Form).let { PadCustom.newEnemy(pack, it.du, it.anim, "나만의 ${nameOf(it)}", true) }
+        look(e.anim as AnimCE).forget()
+        if (iconOf(e) == null) thumb((src as? Form)?.let { iconOf(it) }, 85, 32)?.let { PadCustom.setIcon(e.anim as AnimCE, null, FIBM.build(it)) }
+        return e
+    }
+
     private fun makeUnit(src: Any): kotlin.Unit = guard {
+        val u = newUnit(src, false)
+        save()
+        openUnit(u)
+    }
+
+    /** one이면 고른 형태 하나만, 아니면 모든 형태를 가져옴 */
+    internal fun newUnit(src: Any, one: Boolean): Unit {
         val u = if (src is Form) {
-            val fs = src.unit.forms.toList()
+            val fs = if (one) listOf(src) else src.unit.forms.toList()
             PadCustom.newUnit(pack, fs.map { it.du }, fs.map { it.anim }, fs.map { "나만의 ${nameOf(it)}" }, src.unit, false, null)
         } else (src as Enemy).let {
             PadCustom.newUnit(pack, listOf(it.de), listOf(it.anim), listOf("나만의 ${nameOf(it)}"), null, true, FIBM.build(deployIcon(iconOf(it))))
         }
         u.forms.forEach { look(it.anim as AnimCE).forget() }
-        save()
-        openUnit(u)
+        return u
     }
 
     /** 출격 칸 크기(110x85)에 그림을 넣음 */
-    private fun deployIcon(src: Bitmap?): Bitmap {
+    internal fun deployIcon(src: Bitmap?): Bitmap {
         val b = Bitmap.createBitmap(110, 85, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         c.drawColor(0xFF1B1B1B.toInt())
@@ -474,7 +500,7 @@ class CustomStudio : PadScreen() {
         return RectF(r.centerX() - w, r.centerY() - h, r.centerX() + w, r.centerY() + h)
     }
 
-    private fun thumb(b: Bitmap?, w: Int, h: Int): Bitmap? {
+    internal fun thumb(b: Bitmap?, w: Int, h: Int): Bitmap? {
         b ?: return null
         val o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         Canvas(o).drawBitmap(b, null, fit(b, RectF(0f, 0f, w.toFloat(), h.toFloat())), Paint(Paint.FILTER_BITMAP_FLAG))
@@ -494,10 +520,11 @@ class CustomStudio : PadScreen() {
 
     private fun preview(a: common.util.anim.AnimU<*>) = addToCard(PadPreview(this, a), 150f)
 
-    private fun openEnemy(e: Enemy): kotlin.Unit = open({ nameOf(e) }) {
+    internal fun openEnemy(e: Enemy): kotlin.Unit = open({ nameOf(e) }) {
         val d = e.de as CustomEnemy
         section("시험")
         row("바로 싸워 보기", "지금 편성으로 이 적과 싸워요", R.drawable.pad_battle) { fight(PadCustom.trial(pack, e, 0), null) }
+        maker.rows(d, e.anim as AnimCE, null)
 
         section("겉모습")
         preview(e.anim)
@@ -521,6 +548,8 @@ class CustomStudio : PadScreen() {
     /** 시험장에서 바로 전투. 저장된 편성은 바뀌지 않음 */
     private fun fight(s: Stage, f: Form?) = guard {
         save()
+        common.util.stage.EStage.padHp = 1f
+        common.util.stage.EStage.padAtk = 1f
         PadTrial.next(f)
         startActivity(Intent(this, BattleSimulation::class.java).putExtra("Data", JsonEncoder.encode(s.id).toString()).putExtra("star", 0).putExtra("item", 1))
     }
@@ -559,7 +588,7 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun openUnit(u: Unit): kotlin.Unit = open({ nameOf(u.forms[0]) }) {
+    internal fun openUnit(u: Unit): kotlin.Unit = open({ nameOf(u.forms[0]) }) {
         section("시험과 편성")
         row("바로 싸워 보기", "이 아군을 첫 칸에 넣고 싸워요", R.drawable.pad_battle) { tryUnit(u.forms.last()) }
         val inside = BasisSet.current().sele.lu.fs.any { r -> r.any { it?.unit === u } }
@@ -586,11 +615,12 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun openForm(f: Form): kotlin.Unit = open({ nameOf(f) }) {
+    internal fun openForm(f: Form): kotlin.Unit = open({ nameOf(f) }) {
         val d = f.du as CustomUnit
         section("시험과 편성")
         row("바로 싸워 보기", "이 형태를 첫 칸에 넣고 싸워요", R.drawable.pad_battle) { tryUnit(f) }
         row("편성에 넣기", "지금 쓰는 편성에 이 형태로 들어가요", R.drawable.pad_lineup) { toLineup(f) }
+        maker.rows(d, f.anim as AnimCE, f)
 
         section("겉모습")
         preview(f.anim)
@@ -721,7 +751,7 @@ class CustomStudio : PadScreen() {
 
     private val procFields: Array<Field> by lazy { Data.Proc.getDeclaredFields() }
 
-    private fun procName(i: Int): String {
+    internal fun procName(i: Int): String {
         val key = procFields[i].name
         val lang = try { ProcLang.get().get(key)?.full_name } catch (e: Exception) { null }
         return PROC_NAMES[key] ?: lang?.takeIf { it.isNotBlank() } ?: key
@@ -740,7 +770,7 @@ class CustomStudio : PadScreen() {
         }
     }
 
-    private fun tip(i: Int) = try { ProcLang.get().get(procFields[i].name)?.tooltip.orEmpty() } catch (e: Exception) { "" }
+    internal fun tip(i: Int) = try { ProcLang.get().get(procFields[i].name)?.tooltip.orEmpty() } catch (e: Exception) { "" }
 
     private fun openProc(d: CustomEntity, atk: Int, i: Int): kotlin.Unit = open({ procName(i) }) {
         val item = PadCustom.proc(d, atk, i)
@@ -750,7 +780,7 @@ class CustomStudio : PadScreen() {
         row("이 능력 끄기", "모든 값을 0으로 돌려요") { PadCustom.disable(d, item); goBack() }
     }
 
-    private fun label(i: Int, path: String, name: String): Pair<String, String> {
+    internal fun label(i: Int, path: String, name: String): Pair<String, String> {
         val b = try { ProcLang.get().get(procFields[i].name)?.get(path) } catch (e: Exception) { null }
         val n = try { b?.nameValue } catch (e: Exception) { null }
         val t = try { b?.toolTipValue } catch (e: Exception) { null }
@@ -800,33 +830,36 @@ class CustomStudio : PadScreen() {
 
     // ---- 스테이지
 
-    private fun chooseStage() {
+    private fun chooseStage() = pickStage { s, star -> guard {
+        val n = PadCustom.newStage(pack, s, star, "나만의 ${nameOf(s)}")
+        save()
+        openStage(n)
+    } }
+
+    /** 냥시뮬의 모든 스테이지 가운데 하나를 고름 */
+    internal fun pickStage(done: (Stage, Int) -> kotlin.Unit) {
         val names = StaticStore.collectMapCollectionNames(this)
         val cols = StaticStore.mapcode.mapIndexedNotNull { i, c -> MapColc.get(c)?.let { Pick(names.getOrElse(i) { c }, noIcon, it) } }
-        grid("어느 모음에서 가져올까요?", cols) { mc ->
+        grid("어느 모음에서 고를까요?", cols) { mc ->
             grid("맵 고르기", (mc as MapColc).maps.list.map { Pick(nameOf(it), noIcon, it) }) { sm ->
                 sm as StageMap
                 grid("스테이지 고르기", sm.list.list.map { Pick(nameOf(it), noIcon, it) }) { s ->
                     s as Stage
-                    val go = { star: Int -> guard {
-                        val n = PadCustom.newStage(pack, s, star, "나만의 ${nameOf(s)}")
-                        save()
-                        openStage(n)
-                    } }
-                    if (sm.stars.size < 2) go(0)
+                    if (sm.stars.size < 2) done(s, 0)
                     else dialog().setTitle("난이도")
-                        .setItems(sm.stars.mapIndexed { i, m -> "별 ${i + 1}개 ($m%)" }.toTypedArray()) { _, i -> go(i) }.show()
+                        .setItems(sm.stars.mapIndexed { i, m -> "별 ${i + 1}개 ($m%)" }.toTypedArray()) { _, i -> done(s, i) }.show()
                 }
             }
         }
     }
 
-    private fun openStage(s: Stage): kotlin.Unit = open({ nameOf(s) }) {
+    internal fun openStage(s: Stage): kotlin.Unit = open({ nameOf(s) }) {
         section("전투")
         row("이 스테이지로 전투하기", "저장하고 전투 준비 화면으로 가요", R.drawable.pad_battle) {
             save()
             startActivity(Intent(this, BattlePrepare::class.java).putExtra("Data", JsonEncoder.encode(s.id).toString()).putExtra("selection", 0))
         }
+        maker.rows(s)
 
         section("등장하는 적")
         s.data.datas.forEach { l ->
@@ -890,7 +923,8 @@ class CustomStudio : PadScreen() {
 
         section("등장")
         number("몇 마리", "0은 끝없이 나와요", { l.number }, 0, 100000, { if (it == 0) "무한" else "${it}마리" }) { l.number = it }
-        number("처음 나오는 시간", "", { kotlin.math.abs(l.spawn_0) }, 0, 1000000, ::frames) { l.spawn_0 = it; l.spawn_1 = 0 }
+        number("처음 나오는 시간", "", { kotlin.math.abs(l.spawn_0) }, 0, 1000000, ::frames) { l.spawn_0 = if (l.spawn_0 < 0) -it else it; l.spawn_1 = 0 }
+        switch("성을 친 뒤부터 세기", "켜면 아래 성 체력 조건이 맞은 때부터 위 시간을 세요. 조건을 99%로 하면 성을 치고 몇 초 뒤에 나와요", l.spawn_0 < 0) { on -> l.spawn_0 = kotlin.math.abs(l.spawn_0).let { if (on) -maxOf(1, it) else it } }
         number("다시 나오는 최소 시간", "", { l.respawn_0 }, 0, 1000000, ::frames) { l.respawn_0 = it; if (l.respawn_1 < it) l.respawn_1 = it }
         number("다시 나오는 최대 시간", "", { l.respawn_1 }, 0, 1000000, ::frames) { l.respawn_1 = maxOf(it, l.respawn_0) }
         number("성 체력 조건", "적 성 체력이 이만큼 이하일 때 나와요. 0은 이 적이 성이 돼요", { l.castle_0 }, 0, 100, { "$it%" }) { l.castle_0 = it }
@@ -981,6 +1015,10 @@ class CustomStudio : PadScreen() {
         section("4. 스테이지에서 만나기")
         row("빠른 스테이지를 만들어요", "내가 만든 적도 넣을지 물어봐요", R.drawable.pad_castle)
         row("만든 아군은 편성에 넣기를 눌러요", "보통 스테이지에서도 쓸 수 있어요", R.drawable.pad_lineup)
+        section("AI와 코드로 더 쉽게")
+        row("AI를 연결하면 말로 만들 수 있어요", "적, 아군, 스테이지를 설명하면 코드를 써 줘요. 보고 고친 다음 만들어요", R.drawable.pad_magic)
+        row("코드로 고치기에서 줄을 눌러 보세요", "그 줄이 게임에서 무엇을 하는지 오른쪽에 나와요", R.drawable.pad_code)
+        row("맵이 어려우면 공략을 물어봐요", "전투 준비 화면의 AI 공략 버튼으로도 열 수 있어요", R.drawable.pad_flag)
         section("알아 두면 좋아요")
         row("잘못 바꿨을 때", "몸 편집에서는 되돌리기를, 나머지는 백업과 되돌리기를 써요", R.drawable.pad_turnl)
     }
@@ -1013,14 +1051,9 @@ class CustomStudio : PadScreen() {
     }
 
     companion object {
-        private val TRAITS = listOf(0 to "빨간 적", 1 to "떠있는 적", 2 to "검은 적", 3 to "메탈 적", 4 to "천사", 5 to "에일리언", 6 to "좀비", 7 to "악마", 8 to "고대종", 9 to "속성 없음(하얀 적)", 12 to "초생명체", 13 to "초수", 14 to "초현자", 15 to "초빌런")
+        private val TRAITS = PadCode.TRAIT_IDS.indices.map { PadCode.TRAIT_IDS[it] to PadCode.TRAITS[it] }
 
-        private val ABI = listOf(
-            Data.AB_GOOD to "엄청 강하다", Data.AB_RESIST to "맷집이 좋다", Data.AB_RESISTS to "초 맷집이 좋다", Data.AB_MASSIVE to "초 데미지", Data.AB_MASSIVES to "극 데미지",
-            Data.AB_ONLY to "대상만 공격", Data.AB_METALIC to "메탈(크리티컬만 통함)", Data.AB_GLASS to "한 번 공격하면 사라짐", Data.AB_GHOST to "공격받지 않음",
-            Data.AB_WAVES to "파동 스토퍼", Data.AB_CSUR to "열파 카운터", Data.AB_ZKILL to "좀비 킬러", Data.AB_CKILL to "영혼 공격", Data.AB_BAKILL to "초생명체 특효", Data.AB_SKILL to "초현자 특효", Data.AB_VKILL to "초빌런 특효",
-            Data.AB_WKILL to "마녀 킬러", Data.AB_EKILL to "사도 킬러", Data.AB_SNIPERI to "스냥이퍼 무효", Data.AB_TIMEI to "시간 정지 무효", Data.AB_THEMEI to "배경 변경 무효", Data.AB_IMUSW to "보스 충격파 무효"
-        )
+        private val ABI = PadCode.ABI_IDS.indices.map { PadCode.ABI_IDS[it] to PadCode.ABIS[it] }
 
         private val TIMES = setOf("time", "itv", "cd", "tba", "timeout", "regentime", "interval", "maxtime")
         private val LAYERS = mapOf("ORIG" to "소환한 캐릭터와 같은 줄", "SET" to "줄 직접 정하기")
